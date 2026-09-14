@@ -157,7 +157,7 @@ Redaction reduces risk; it cannot prove that reviewed identifiers or approved sc
 
 The static viewer is client-only: local files never leave the browser, nothing is executed, and trace strings are rendered as inert text.
 
-- **Local file**: drag the `.nemotrace` file onto the viewer, or use the file picker. A vault trace shows an explicit unlock action and keeps decrypted records in memory until you lock the trace.
+- **Local file**: drag the `.nemotrace` file onto the viewer, or use the file picker. A vault trace shows an explicit unlock action and keeps decrypted records in memory until you lock the trace. While unlocked, the event inspector shows the private evidence recorded for the selected event — model messages and responses, tool inputs and results, bound policy values, full stage outputs — and the timeline marks visits that hold vault records. A value with no vault record keeps its redaction marker.
 - **Public Gist**: `https://hkalexling.github.io/nemoir-tracer/<gist-id>` loads the latest
   revision and labels it mutable; `https://hkalexling.github.io/nemoir-tracer/<gist-id>@<revision>`
   pins an immutable revision and is the form to cite. The viewer loads the single `.nemotrace`
