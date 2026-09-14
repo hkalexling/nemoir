@@ -384,7 +384,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "nemoir-runtime", specifier = ">=0.10.1" }]
+requires-dist = [{ name = "nemoir-runtime", specifier = ">=0.11.0" }]
 
 [[package]]
 name = "distro"
@@ -1030,15 +1030,15 @@ wheels = [
 
 [[package]]
 name = "nemoir-runtime"
-version = "0.10.1"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "litellm" },
     { name = "openai" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/eb/9e/06af776d193b82b5139abbf94b5b37f8664b65d42be886eece287ffe9e69/nemoir_runtime-0.10.1.tar.gz", hash = "sha256:e2f3a2b8fe462fbe6f1eecbb21063ae42ee234a1bca2cb6b778ac7aaee00bf2d", size = 89323, upload-time = "2026-09-07T08:29:25.152Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4e/e9/a9e0a3917fe370033edc5efdd446efd825c1cf53026c9d305f15de882915/nemoir_runtime-0.11.0.tar.gz", hash = "sha256:28c4638f9e49f19c82441c8dcdef1b91c87d438f9e19df7666f82c1b0238b274", size = 277581, upload-time = "2026-09-14T05:34:58.566Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/63/68/909aab5d2974b66dacc8679f41a2947fb8da3fd962056258d5cc9c80fb08/nemoir_runtime-0.10.1-py3-none-any.whl", hash = "sha256:59add6ea06b60326998034446b6b6984108c86acb614d3ac936c526bb785733f", size = 41434, upload-time = "2026-09-07T08:29:23.882Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/38/0e9848fdf1e2f7ac49cd6acd75fa01f5ebb3eb29f1e39ddd49a6005f996a/nemoir_runtime-0.11.0-py3-none-any.whl", hash = "sha256:257d108cd8d6faf2477423a100358029f7ad37d4b909caa0255928d8a403515b", size = 126846, upload-time = "2026-09-14T05:34:56.763Z" },
 ]
 
 [[package]]

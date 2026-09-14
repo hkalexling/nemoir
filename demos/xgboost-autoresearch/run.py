@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Run the compiled Covertype XGBoost autoresearch workflow.
 
-Run ``demos/nemo compile autoresearch.nemo --target python -o .`` first, then
+Run ``nemo compile autoresearch.nemo --target python -o .`` first, then
 install the demo requirements in a Python 3.11+ environment.  The driver does
 not download data or make a model-provider call until the compiled workflow is
-started.
+started.  A redacted NemoTrace archive is written to ``<run-dir>/run.nemotrace``
+by default (``--trace audit|replay|off``); ``events.jsonl`` stays a local-only
+legacy mirror (``--legacy-jsonl auto|off``).
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import dataclasses
 import json
 import os
@@ -42,6 +45,34 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-model-retries", type=int, default=4)
     parser.add_argument("--max-tool-rounds", type=int, default=16)
     parser.add_argument(
+        "--trace",
+        default="audit",
+        choices=("audit", "replay", "off"),
+        help="NemoTrace capture (default: audit writes <run-dir>/run.nemotrace; "
+        "replay adds an encrypted vault and requires --trace-passphrase; "
+        "off disables it; legacy events.jsonl is dual-written per --legacy-jsonl)",
+    )
+    parser.add_argument(
+        "--trace-passphrase",
+        default=None,
+        help="replay-only passphrase source: env:VAR | file:PATH | prompt "
+        "(required when --trace replay; refused otherwise)",
+    )
+    parser.add_argument(
+        "--trace-path",
+        type=Path,
+        default=None,
+        help="override the trace destination (default: <run-dir>/run.nemotrace)",
+    )
+    parser.add_argument(
+        "--legacy-jsonl",
+        default="auto",
+        choices=("auto", "off"),
+        help="legacy events.jsonl mirror (default: auto keeps dual-writing the "
+        "local-only live-event log for existing tooling; off writes only the "
+        "portable .nemotrace artifact; see ../../docs/trace.md)",
+    )
+    parser.add_argument(
         "--extra-headers",
         type=str,
         default=None,
@@ -71,6 +102,47 @@ def _api_key(explicit: str | None) -> str | None:
         if value:
             return value
     return None
+
+
+def _resolve_trace_passphrase(spec: str | None) -> str | None:
+    """Resolve a replay passphrase source (demo-side only).
+
+    Accepted forms: ``env:VAR`` | ``file:PATH`` | ``prompt``. Returns the
+    passphrase string, or None when no spec was given. Raises ``ValueError``
+    with a human-readable message for any missing/unreadable source so the CLI
+    can refuse cleanly before creating a run dir.
+    """
+    if spec is None:
+        return None
+    if spec == "prompt":
+        import getpass
+
+        value = getpass.getpass("trace vault passphrase: ")
+        if not value:
+            raise ValueError("--trace-passphrase prompt supplied an empty passphrase")
+        return value
+    if spec.startswith("env:"):
+        var = spec[len("env:"):]
+        if not var:
+            raise ValueError("--trace-passphrase env: requires a variable name (env:VAR)")
+        value = os.environ.get(var)
+        if not value:
+            raise ValueError(f"--trace-passphrase {spec}: environment variable is missing or empty")
+        return value
+    if spec.startswith("file:"):
+        raw = spec[len("file:"):]
+        if not raw:
+            raise ValueError("--trace-passphrase file: requires a path (file:PATH)")
+        try:
+            value = Path(raw).expanduser().read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            raise ValueError(f"--trace-passphrase {spec}: cannot read file ({exc})") from exc
+        if not value:
+            raise ValueError(f"--trace-passphrase {spec}: file is empty")
+        return value
+    raise ValueError(
+        f"--trace-passphrase {spec!r}: expected env:VAR | file:PATH | prompt"
+    )
 
 
 def _new_run_dir(value: Path | None) -> Path:
@@ -201,15 +273,68 @@ async def _run(args: argparse.Namespace, *, run_dir: Path, api_key: str) -> int:
         except json.JSONDecodeError as exc:
             print(f"warning: failed to parse NEMOIR_EXTRA_HEADERS/--extra-headers as JSON: {exc}", file=sys.stderr)
     # Per-run fallback for opencode Go: stable per run_dir, isolated across runs.
+    _generated_header_values: set[str] = set()
     if "extra_headers" not in model:
         _go_base = str(model.get("api_base") or args.api_base or os.environ.get("NEMOIR_API_BASE") or os.environ.get("OPENAI_API_BASE") or "")
         if "opencode.ai/zen/go" in _go_base:
             model["extra_headers"] = {"x-opencode-session": run_dir.name}
+            _generated_header_values.add(run_dir.name)
     # Provider reasoning is suppressed from output; only assistant text streams.
     model["reasoning"] = "none"
 
     tools = ToolRegistry([read_agent_file, write_agent_file, edit_agent_file, run_harness])
-    agent = Agent(model=model, tools=tools)
+
+    # NemoTrace capture: one redacted single-file archive per run, dual-written
+    # alongside the legacy local-only events.jsonl below. Path aliases keep
+    # absolute run locations out of the public ledger; known credential values
+    # are registered for echo defense-in-depth. ``replay`` produces the same
+    # public ledger plus an encrypted vault (never publication-eligible) and
+    # requires --trace-passphrase.
+    trace_config = None
+    if args.trace in ("audit", "replay"):
+        from nemoir_runtime.trace import TraceConfig  # noqa: PLC0415
+
+        trace_path = args.trace_path or (run_dir / "run.nemotrace")
+        secret_values = [api_key]
+        extra_headers = model.get("extra_headers") or {}
+        if isinstance(extra_headers, dict):
+            secret_values.extend(
+                value for value in extra_headers.values()
+                if isinstance(value, str) and value not in _generated_header_values
+            )
+        # Alias roots must not include the working directory itself: the
+        # recorder resolves relative strings (tool names, model content)
+        # against cwd and would degrade them to opaque path refs, breaking
+        # taped replay. $run/$agent_view/$data are below the cwd, so relative
+        # strings stay text and absolute paths become readable alias strings.
+        path_aliases = {
+            "$run": run_dir,
+            "$agent_view": agent_view_dir,
+            "$data": data_dir,
+        }
+        safe_path_aliases = frozenset(path_aliases)
+        if args.trace == "audit":
+            if args.trace_passphrase is not None:
+                raise ValueError("--trace-passphrase requires --trace replay")
+            trace_config = TraceConfig(
+                path=trace_path,
+                path_aliases=path_aliases,
+                safe_path_aliases=safe_path_aliases,
+                secrets=tuple(value for value in secret_values if value),
+            )
+        else:
+            vault_passphrase = _resolve_trace_passphrase(args.trace_passphrase)
+            if not vault_passphrase:
+                raise ValueError("--trace replay requires --trace-passphrase env:VAR | file:PATH | prompt")
+            trace_config = TraceConfig(
+                path=trace_path,
+                profile="replay",
+                vault_passphrase=vault_passphrase,
+                path_aliases=path_aliases,
+                safe_path_aliases=safe_path_aliases,
+                secrets=tuple(value for value in secret_values if value),
+            )
+    agent = Agent(model=model, tools=tools, trace=trace_config)
     inputs = AgentInput(
         cwd=HERE.resolve(),
         candidate_path=candidate_path,
@@ -242,21 +367,33 @@ async def _run(args: argparse.Namespace, *, run_dir: Path, api_key: str) -> int:
         flush=True,
     )
     failed = False
-    with (run_dir / "events.jsonl").open("a", encoding="utf-8") as trace:
+    # Legacy live-event mirror: LOCAL ONLY, explicitly not safe for sharing.
+    # The portable audit object is the .nemotrace file configured above.
+    # Retirement plan: docs/trace/legacy-jsonl-policy.md.
+    legacy_handle: Any = (
+        (run_dir / "events.jsonl").open("a", encoding="utf-8")
+        if args.legacy_jsonl == "auto"
+        else contextlib.nullcontext(None)
+    )
+    with legacy_handle as trace:
         try:
             async for event in agent.stream(inputs, options=options):
-                trace.write(json.dumps(_event_payload(event), sort_keys=True) + "\n")
-                trace.flush()
+                if trace is not None:
+                    trace.write(json.dumps(_event_payload(event), sort_keys=True) + "\n")
+                    trace.flush()
                 _print_event(event)
         except Exception as exc:
             failed = True
-            trace.write(json.dumps({
-                "kind": "driver_error",
-                "timestamp": datetime.now(tz=UTC).isoformat(),
-                "error": f"{type(exc).__name__}: {exc}",
-            }, sort_keys=True) + "\n")
-            trace.flush()
+            if trace is not None:
+                trace.write(json.dumps({
+                    "kind": "driver_error",
+                    "timestamp": datetime.now(tz=UTC).isoformat(),
+                    "error": f"{type(exc).__name__}: {exc}",
+                }, sort_keys=True) + "\n")
+                trace.flush()
             print(f"\nFAILED: {type(exc).__name__}: {exc}", file=sys.stderr)
+    if trace_config is not None and trace_config.path.exists():
+        print(f"trace: {trace_config.path}", flush=True)
     return 1 if failed else 0
 
 
@@ -274,6 +411,21 @@ def main() -> int:
     if not key:
         print("error: set NEMOIR_API_KEY, OPENAI_API_KEY, DEEPSEEK_API_KEY, or --api-key", file=sys.stderr)
         return 2
+    # Pre-flight trace options BEFORE creating a run dir: a missing vault
+    # secret or a passphrase on an audit run must be a clean refusal, not a
+    # half-initialized run.
+    if args.trace == "replay" and not args.trace_passphrase:
+        print("error: --trace replay requires --trace-passphrase env:VAR | file:PATH | prompt", file=sys.stderr)
+        return 2
+    if args.trace == "audit" and args.trace_passphrase is not None:
+        print("error: --trace-passphrase requires --trace replay", file=sys.stderr)
+        return 2
+    if args.trace == "replay" and args.trace_passphrase is not None:
+        try:
+            _resolve_trace_passphrase(args.trace_passphrase)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     try:
         run_dir = _new_run_dir(args.run_dir)
     except FileExistsError:

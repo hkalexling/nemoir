@@ -65,6 +65,17 @@ start a bounded run:
 CUDA is optional. `--device cuda` is accepted only by the frozen driver/harness
 and is never candidate-controlled.
 
+Every run writes a redacted, single-file **NemoTrace** archive to
+`<run-dir>/run.nemotrace` (`--trace audit|replay|off`, default `audit`;
+`--trace-path` overrides the destination). `audit` needs no secret, is portable,
+and is not publication-eligible; `replay` additionally writes an encrypted vault
+and requires `--trace-passphrase env:VAR | file:PATH | prompt` plus the vault
+extra (`pip install "nemoir-runtime[trace]"`). `events.jsonl`
+remains a legacy local-only live-event mirror that is lossless and **not safe to
+share**; pass `--legacy-jsonl off` to write only the portable artifact. Verify
+an archive with `nemotrace verify <archive>`; the artifact contract is
+documented in [`../../docs/trace.md`](../../docs/trace.md).
+
 ## Protocol
 
 The harness creates fixed stratified `fit`, `early_stop`, `selection`,
@@ -74,7 +85,8 @@ the separate confirmation split, and lets the compiled numeric guard decide
 whether the combined result clears `eps`. The final split is evaluated only at
 workflow exit for the frozen baseline and final accepted incumbent.
 
-Each unique run directory contains a launch manifest, event JSONL trace,
+Each unique run directory contains a launch manifest, a redacted
+`run.nemotrace` NemoTrace archive, a legacy local-only `events.jsonl` mirror,
 frozen-file hashes, sanitized history, candidate/parent snapshots, metrics, and
 accept/reject decisions. Every rejection records a stable reason code plus the
 relevant candidate/incumbent scores, delta and epsilon, or explicitly marks a
