@@ -37,3 +37,15 @@ Current backends have real compatibility limits:
 - generated artifacts are intended as compiler outputs, not as standalone proof that a workflow is safe.
 
 Use the public examples in [`../examples/`](../examples/) as the supported starting point for experimentation.
+
+## Trace limits
+
+Generated packages can record a trace of each run, but a trace is evidence rather than proof:
+
+- a redacted trace omits values by design, so semantic verification requires the encrypted replay vault;
+- redaction reduces rather than removes disclosure risk: reviewed identifiers and approved scalar metrics can still be sensitive, and publication always requires human review;
+- a trace cannot establish the external world's final state after an interrupted side effect;
+- taped replay injects recorded model and tool fixtures and performs no live effects, while a live rerun with real providers is a comparable experiment and never a reproduction; and
+- the viewer treats every trace as untrusted input and never executes trace content.
+
+See [Trace artifacts](trace.md) for capture profiles, verification levels, and publication gates.

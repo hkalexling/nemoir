@@ -22,8 +22,8 @@ versa.
 | --- | --- | --- |
 | `none` | No artifact | Useful for lowering and optional IR dumping only. |
 | `visualizer` | Standalone HTML file | No separate NemoIR runtime package is required for the generated HTML artifact. |
-| `python` | Python package | Generated `pyproject.toml` currently requires Python `>=3.11` and [`nemoir-runtime`](https://github.com/hkalexling/nemoir-python-runtime) `>=0.10.1`. |
-| `web` | Vite/TypeScript app | Generated `package.json` currently uses [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) `^0.5.0` and [`@nemoir/web-ui`](https://github.com/hkalexling/nemoir-web-ui) `^0.3.0` by default. |
+| `python` | Python package | Generated `pyproject.toml` currently requires Python `>=3.11` and [`nemoir-runtime`](https://github.com/hkalexling/nemoir-python-runtime) `>=0.11.0`. |
+| `web` | Vite/TypeScript app | Generated `package.json` currently uses [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) `^0.6.0` and [`@nemoir/web-ui`](https://github.com/hkalexling/nemoir-web-ui) `^0.3.0` by default. |
 
 ## Web target compatibility
 
@@ -50,6 +50,20 @@ The public examples reflect current target intent:
 - [`../examples/hello-workflow/`](../examples/hello-workflow/) is suitable for `visualizer`, `python`, and `web`. It ships both `hello.nemo` and the equivalent `hello.visual.json` visual document.
 - [`../examples/policy-gated-edit/`](../examples/policy-gated-edit/) is Python-oriented and not web-compatible because it uses `path`, `fs.read`, and `fs.write`.
 - [`../examples/web-hint-tutor/`](../examples/web-hint-tutor/) is web-compatible and also serves as a good frontend validation example.
+
+## Trace artifacts
+
+Trace support ships with the runtime packages, not with the compiler. The compiler's contribution is a hash-verified provenance resource in each generated package, so a recorded trace binds to the exact compiled IR rather than to a workflow id that could later change.
+
+| Item | Value |
+| --- | --- |
+| Artifact format | `nemoir.trace/0.1` |
+| Generated provenance resource | `trace-provenance.json` (Python package root, web `src/`) |
+| Trace support in `nemoir-runtime` | `>= 0.11.0`; vault operations also need the `trace` extra: `pip install "nemoir-runtime[trace]"` |
+| Trace support in `@nemoir/web-runtime` | `^ 0.6.0` |
+| Legacy `events.jsonl` | import-only; never verified, never IR-bound, never publication-eligible |
+
+See [Trace artifacts](trace.md) for the capture profiles, verification and replay levels, publication gates, and viewer URL forms.
 
 ## Documentation boundary
 

@@ -28,6 +28,8 @@ For a workflow whose id lowers to `policy_gated_edit`, the output looks like thi
     ├── __init__.py
     ├── _agent.py
     ├── _manifest.py
+    ├── workflow.json
+    ├── trace-provenance.json
     └── types.py
 ```
 
@@ -35,8 +37,10 @@ At a high level:
 
 - `pyproject.toml` declares the generated distribution and its runtime dependency.
 - `_manifest.py` embeds the compiled workflow manifest as Python data.
+- `workflow.json` is the compiled workflow IR as inspectable JSON.
+- `trace-provenance.json` is the safe provenance resource (frontend, target, compiler version, IR fingerprint) that binds a trace to this exact compiled IR. See [Trace artifacts](../trace.md).
 - `types.py` defines typed `AgentInput`, `AgentOutput`, and `AgentResult` shapes.
-- `_agent.py` defines the generated agent wrapper.
+- `_agent.py` defines the generated agent wrapper, which accepts an optional trace configuration per agent or per run.
 - `__init__.py` re-exports the generated entry points.
 
 ## Compiler-side naming and dependency rules
@@ -53,7 +57,7 @@ Compilation also fails if any workflow input id or exit-stage output field that 
 Generated packages currently declare:
 
 - Python `>=3.11`
-- `nemoir-runtime>=0.10.1`
+- `nemoir-runtime>=0.11.0`
 
 ## Runtime docs
 

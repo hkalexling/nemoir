@@ -36,6 +36,7 @@ For a workflow whose id lowers to `hint-tutor`, the output looks like this:
     ├── public/_headers
     ├── src/agent.ts
     ├── src/workflow.json
+    ├── src/trace-provenance.json
     ├── src/main.tsx
     ├── src/app.css
     ├── src/webllm.worker.ts
@@ -45,7 +46,8 @@ For a workflow whose id lowers to `hint-tutor`, the output looks like this:
 At a high level:
 
 - `src/workflow.json` is the compiled workflow IR as inspectable JSON.
-- `src/agent.ts` is the typed workflow facade.
+- `src/trace-provenance.json` is the safe provenance resource (frontend, target, compiler version, IR fingerprint); the generated agent hash-verifies it before binding a trace to the compiled IR. See [Trace artifacts](../trace.md).
+- `src/agent.ts` is the typed workflow facade; it accepts an optional trace configuration per agent or per run.
 - `src/main.tsx` is the generated runner entry point.
 - `src/webllm.worker.ts` is emitted for model-stage browser execution.
 - `src/js.worker.ts` is emitted only for trusted `browser.js.run` stages.
@@ -55,7 +57,7 @@ At a high level:
 
 Generated `package.json` files depend on:
 
-- `@nemoir/web-runtime`: `^0.5.0`
+- `@nemoir/web-runtime`: `^0.6.0`
 - `@nemoir/web-ui`: `^0.3.0`
 
 During integrated development you can override either dependency string at compile time:
