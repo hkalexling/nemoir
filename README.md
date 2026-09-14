@@ -66,6 +66,7 @@ Full applications built with NemoIR — see [`demos/`](demos/) for the curated s
 - [WASM package](docs/wasm-package.md)
 - [Browser compiler](docs/browser-compiler.md)
 - [Backend targets](docs/targets/)
+- [Trace artifacts](docs/trace.md)
 - [Compatibility](docs/compatibility.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Extending the compiler](docs/extending.md)
