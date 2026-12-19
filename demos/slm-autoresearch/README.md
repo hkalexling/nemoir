@@ -24,8 +24,8 @@ notebook and recorded dependency locks describe a previous run.
 Use Python 3.12 for the following commands. The driver needs a model provider.
 The harness requires PyTorch, Transformers, PEFT, datasets, Accelerate and
 evaluation packages from `requirements.txt`. Allow several GB for dependencies,
-model weights and GLUE/MNLI data. Use a suitable GPU for training. The
-bitsandbytes package is optional unless using 8-bit training.
+model weights and GLUE/MNLI data. Training and evaluation require a CUDA GPU.
+The default candidate uses bitsandbytes for 4-bit QLoRA and an 8-bit optimizer.
 
 ```bash
 git clone https://github.com/hkalexling/nemoir.git
@@ -48,11 +48,13 @@ Set `NEMOIR_MODEL` and `NEMOIR_API_KEY` in `.env` (copy `.env.example`) or in th
 
 ```bash
 cp .env.example .env  # then edit NEMOIR_MODEL / NEMOIR_API_KEY
-.venv/bin/python run.py --model openai/gpt-4o-mini --max-trials 5 --eps 0.01
+. .venv/bin/activate
+python run.py --model openai/gpt-4o-mini --max-trials 5 --eps 0.01
 # knobs: --model, --api-key, --api-base, --profile mnli_demo, --eval-split validation_matched, --train-timeout-seconds 1140, --max-trials 25
 ```
 
-CUDA is not required. Candidate `USE_QLORA=true` is the harness default; the demo runs on CPU for evaluation but benefits from GPU for `bitsandbytes`.
+Keep the virtual environment active so child commands launched by the harness
+use the same Python interpreter as the driver.
 
 ## Protocol
 
@@ -71,7 +73,8 @@ Every rejection is logged with a reason code and visible to the next `AnalyzeHis
 - The Colab setup cells fetch the CLI and public source, compile the workflow and install the harness requirements. Skip them on a local checkout.
 - Last cell's log is the evidence viewer: `Setup 0.3415 → Accepts at 0.377/0.398/0.4945/0.557/0.6425/0.66/0.722/0.7405`.
 
-For a local re-run, compile the workflow as described above and run `.venv/bin/python run.py --max-trials 25` after setting `NEMOIR_API_KEY` (or `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`). The notebook's run cell imports `google.colab` and needs adaptation outside Colab.
+For a local re-run, compile the workflow as described above and run `. .venv/bin/activate
+python run.py --max-trials 25` after setting `NEMOIR_API_KEY` (or `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`). The notebook's run cell imports `google.colab` and needs adaptation outside Colab.
 
 ## Development checks
 
