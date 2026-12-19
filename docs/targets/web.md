@@ -26,6 +26,8 @@ For a workflow whose id lowers to `hint-tutor`, the output looks like this:
 ```text
 /tmp/nemoir-web-out/
 └── hint-tutor/
+    ├── .gitignore
+    ├── README.md
     ├── package.json
     ├── tsconfig.json
     ├── tsconfig.node.json
@@ -49,7 +51,7 @@ At a high level:
 - `src/trace-provenance.json` is the safe provenance resource (frontend, target, compiler version, IR fingerprint); the generated agent hash-verifies it before binding a trace to the compiled IR. See [Trace artifacts](../trace.md).
 - `src/agent.ts` is the typed workflow facade; it accepts an optional trace configuration per agent or per run.
 - `src/main.tsx` is the generated runner entry point.
-- `src/webllm.worker.ts` is emitted for model-stage browser execution.
+- `src/webllm.worker.ts` is included in the app template. Only model stages need to load a model.
 - `src/js.worker.ts` is emitted only for trusted `browser.js.run` stages.
 - `package.json` declares the runtime and UI dependencies used by the generated app.
 

@@ -1,6 +1,6 @@
 # CLI reference
 
-The compiler CLI exposes three commands:
+The CLI has three workflow and build commands. Use `nemo help <command>` for command help, `-h` or `--help` for usage, and `-V` or `--version` for the compiler version.
 
 - `nemo build-info` for executable build identity
 - `nemo check` for frontend and IR validation
@@ -47,7 +47,8 @@ nemo check examples/hello-workflow/hello.nemo
 ## `nemo compile`
 
 ```bash
-nemo compile <file> [--target <target>] [-o <path>] [--dump-ir]
+nemo compile <file> [--target <target>] [-o <path>] [--dump-ir] \
+  [--web-runtime-dependency <spec>] [--web-ui-dependency <spec>]
 ```
 
 `<file>` may be a filesystem path or `-` for stdin.
@@ -66,7 +67,7 @@ Supported targets:
 | Target | Behavior |
 | --- | --- |
 | `none` | Default. Validate and lower only. With `--dump-ir`, emit YAML IR to stdout. |
-| `visualizer` | Generate a standalone HTML workflow graph. |
+| `visualizer` | Generate one HTML workflow graph. Viewing it requires the Cytoscape.js CDN. |
 | `python` | Generate a Python workflow package. |
 | `web` | Generate a Vite/TypeScript browser app. |
 

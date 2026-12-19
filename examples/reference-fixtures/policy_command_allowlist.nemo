@@ -27,7 +27,7 @@ workflow TestAllowlist {
     // `in [...]` is sugar that lowers to OR of .eq(...).
     deny fs.write(path) if not path in [candidate_path, "candidate_bak.py"]
     // The `in [...]` policy above illustrates the sugar lowering (docs/dsl-and-ir.md §6).
-    // Note: the strict allowlist policy on line 13 denies everything except
+    // Note: the first fs.write deny policy denies everything except
     // candidate_path so the `candidate_bak.py` option here does not extend
     // the writable set — it is retained to demonstrate the `in` expression
     // with multiple options.

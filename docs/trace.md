@@ -116,7 +116,11 @@ await agent.run(inputs);
 
 The browser recorder stages the finished archive in memory. A host that needs the bytes reads `TraceRecorder.archiveBytes` after the run (or `Agent.lastTraceArchiveBytes` from a generated facade) and hands them to `downloadTraceArchive` behind a user gesture. **Generated browser apps do this by default**: every run creates a redacted `audit` recorder, the finished archive stays in memory, and an **Export trace (.nemotrace)** action downloads it. Nothing is uploaded and no trace is persisted by the generated app; a host that wants durable browser storage stages it itself using the recorder APIs.
 
-A per-run `trace=` value overrides the constructor default: an existing recorder, a host-provided factory, or `null` to disable tracing for that run. Pass a configuration rather than a prebuilt recorder when you want the generated package's verified IR provenance adopted automatically; a recorder instance is used exactly as the host built it. Configurations may register path aliases, approve specific stage-output metrics for the public ledger, and supply known credential values for echo defense in depth.
+Generated agents inherit the constructor setting when a run omits the
+trace option or passes Python `None` or JavaScript `null`. To disable an
+existing default for one run, pass a factory returning no recorder:
+`await agent.run(inputs, trace=lambda: None)` in Python or
+`await agent.run(inputs, { trace: () => null })` in JavaScript. Pass a configuration rather than a prebuilt recorder when you want the generated package's verified IR provenance adopted automatically; a recorder instance is used exactly as the host built it. Configurations may register path aliases, approve specific stage-output metrics for the public ledger, and supply known credential values for echo defense in depth.
 
 Attaching a recorder never changes live event order or `WorkflowEvent` semantics; the existing streaming API is unaffected.
 

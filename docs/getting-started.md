@@ -2,6 +2,11 @@
 
 This guide assumes the `nemo` binary is already installed and available on your `PATH`. Run commands from a directory containing the workflow paths you supply; the examples below assume a checkout of this documentation repository.
 
+Check the compiler version with `nemo build-info`. These examples target
+0.1.11. A generated Python package needs `nemoir-runtime>=0.17.0`.
+Use the matching runtime checkout or a local wheel if the registry
+does not yet supply that version.
+
 ## First workflow: validate the public hello example
 
 ```bash
@@ -37,6 +42,7 @@ nemo compile \
 | --- | --- |
 | [`../examples/hello-workflow/`](../examples/hello-workflow/) | `check`, `compile --target visualizer`, or `compile --target web` |
 | [`../examples/policy-gated-edit/`](../examples/policy-gated-edit/) | `compile --target python` |
+| [Report review](../examples/report-review/) | Inspect IR 0.2 and generate a Python package |
 | [`../examples/web-hint-tutor/`](../examples/web-hint-tutor/) | `compile --target web` |
 
 Compilation generates artifacts only. Target-specific runtime and package APIs live on their own public pages; see [Python target guide](targets/python.md), [Web target guide](targets/web.md), and [Compatibility](compatibility.md).

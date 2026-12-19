@@ -17,7 +17,7 @@ nemo compile \
   --output /tmp/hello-workflow.html
 ```
 
-Open the generated HTML file in a browser to inspect the lowered workflow graph. The same source can also be compiled to the Python or web targets.
+Open the generated HTML file in a browser with access to the Cytoscape.js CDN to inspect the lowered workflow graph. The same source can also be compiled to the Python or web targets.
 
 ## Visual document / WASM API
 

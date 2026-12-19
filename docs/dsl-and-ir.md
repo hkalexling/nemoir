@@ -554,6 +554,9 @@ Node {
     verifier_for,
     commit_requires,
     commit_binding,
+    preserves,
+    verdict,
+    unbound_effect,
     transitions,
     execution,
 }
@@ -568,8 +571,10 @@ Lowering notes:
 - `Write.type` stores the base type string plus array marker if present.
 - `Write.optional` carries `?` separately.
 - `invalidates`/`verifier_for`/`commit_requires`/`commit_binding` carry the
-  execution-contract roles and are `[]`/`null` on legacy and role-free stages
-  (Section 12).
+  execution-contract roles. Workflow JSON and YAML omit these fields for
+  IR 0.1. IR 0.2 includes them with `[]` or `null` for unset roles.
+- `preserves`, `verdict` and `unbound_effect` appear only when set in
+  contract-bearing JSON or YAML. Model stages omit `execution` (Section 12).
 
 ### 9.3 Stage execution
 
