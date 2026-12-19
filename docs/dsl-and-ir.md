@@ -761,10 +761,8 @@ its class is invalidated, validates the artifact IR digest, and refuses
 non-JSON-shaped workflow inputs, rebuilding every accepted value (including a
 `str`, `Path`, or container subclass) as a plain value (path-typed inputs are
 canonicalized to plain `pathlib` paths first; declared stage outputs are
-checked and rebuilt as one plain capture, including the terminal result), so
-bypassing the compiler cannot silently
-weaken
-enforcement. Atomic `fs.publish_snapshot`
+checked and rebuilt as one plain capture, including the terminal result), but hand-built manifests remain trusted host inputs.
+Use generated packages to bind the declared contract to the workflow IR. Atomic `fs.publish_snapshot`
 publication and the frozen `CommitResult`/`EffectRecord`/`PublicationId` ABI
 are implemented, and contract decisions are projected into `.nemotrace`
 archives as the typed `nemoir.contract/v1` family. Runtime guarantees remain
@@ -798,7 +796,7 @@ workflow verified_publish {
   }
 
   stage @verifier(candidate) Evaluate {
-    exec: os.shell(command: "./run-tests")
+    exec: os.shell(command: "test -s src/main.py")
     output: { passed: bool }
     transition if Evaluate.passed => Accept
     transition else => Reject
@@ -811,6 +809,12 @@ workflow verified_publish {
   stage @exit Reject { prompt: "Report that verification failed." }
 }
 ```
+
+The official `run_check` handler executes the check inside the verifier
+snapshot. This example checks only that `src/main.py` is nonempty.
+For a real project, choose a check whose inputs are available inside that
+snapshot. Bind the logical workspace and effect root in the host and ensure
+that the publication destination is new.
 
 - `invalidates: c1, c2` is a stage item declaring that successful execution of
 the stage may change the subject represented by each class. It is no longer the
