@@ -25,6 +25,7 @@ NemoIR is a research compiler for structured agent workflows. This documentation
 
 - [`../examples/hello-workflow/`](../examples/hello-workflow/) — the smallest end-to-end workflow and the best first compiler run.
 - [`../examples/policy-gated-edit/`](../examples/policy-gated-edit/) — capability policies and a Python-oriented workflow.
+- [`report-review`](../examples/report-review/) — a Python workflow with a verifier and snapshot publication.
 - [`../examples/web-hint-tutor/`](../examples/web-hint-tutor/) — conditional transitions, optional data flow, and a web-compatible user interaction.
 
 ## Project overview

@@ -11,6 +11,12 @@ for a semantic document. Both compile locally in a Worker and feed the same
 validated IR and target backends. The visual mode is a direct frontend: it does
 not convert to `.nemo` source or construct raw IR in TypeScript.
 
+With compiler 0.1.11, choose **Load report contract example** in DSL mode
+to try the [report workflow](../examples/report-review/). It lowers to IR 0.2.
+Inspect the IR or export Python. Web and visualizer generation refuse execution
+contracts. Visual documents cover ordinary workflows (IR 0.1). The browser
+does not execute generated programs or request model credentials.
+
 ## Public pages
 
 - Browser compiler package: `@nemoir/compiler-wasm`

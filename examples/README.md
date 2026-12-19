@@ -8,6 +8,7 @@ All commands below assume the `nemo` binary is already installed and available o
 | --- | --- | --- |
 | [`hello-workflow`](hello-workflow/) | Inputs, entry/exit stages, typed outputs, and a matching visual semantic document | `visualizer`, `python`, `web` |
 | [`policy-gated-edit`](policy-gated-edit/) | Capability declarations and `before`/`deny` policies | `python` |
+| [`report-review`](report-review/) | Verification and snapshot publication | `python` |
 | [`web-hint-tutor`](web-hint-tutor/) | Conditional transitions and browser-safe user elicitation | `web` |
 
 Validate the canonical public examples from the repository root:
@@ -15,6 +16,7 @@ Validate the canonical public examples from the repository root:
 ```bash
 nemo check examples/hello-workflow/hello.nemo
 nemo check examples/policy-gated-edit/policy-gated-edit.nemo
+nemo check examples/report-review/report-review.nemo
 nemo check examples/web-hint-tutor/hint-tutor.nemo
 ```
 

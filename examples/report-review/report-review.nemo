@@ -1,0 +1,28 @@
+// Validate a report before publishing a snapshot of its source files.
+workflow ReportReview {
+  contract {
+    subject report = source_tree(root: workspace, include: ["reports/**"])
+  }
+
+  stage @entry @verifier(report) CheckReport {
+    exec: os.shell(command: "test -s reports/summary.txt")
+    output: { passed: bool }
+    transition if CheckReport.passed => PreparePublication
+    transition else => Decline
+  }
+
+  stage PreparePublication {
+    prompt: "Summarize the validated report for publication."
+    transition if CheckReport.passed => Publish
+    transition else => Decline
+  }
+
+  stage @exit @commit(report) Publish {
+    binding: snapshot_handle
+    exec: fs.publish_snapshot(path: "published/report", subject: report)
+  }
+
+  stage @exit Decline {
+    prompt: "The report did not pass validation."
+  }
+}
