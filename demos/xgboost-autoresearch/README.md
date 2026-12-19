@@ -131,7 +131,7 @@ For non-interactive validation or scripts, suppress rendering with
 
 ## Viewer notebook
 
-[`demo.ipynb`](demo.ipynb) (and the legacy [`xgboost-autoresearch.ipynb`](xgboost-autoresearch.ipynb)) contain **pre-rendered outputs**: the `harness/data.py prepare` fingerprint, the full `run.py --device cuda --max-trials 32` stream, and `plot_run(run_dir)`'s 5 figures + `dashboard.summary`. View on GitHub without downloading Covertype. To re-run locally, execute the notebook after `harness/data.py prepare`.
+[`demo.ipynb`](demo.ipynb) (and the legacy [`xgboost-autoresearch.ipynb`](xgboost-autoresearch.ipynb)) contain **pre-rendered outputs**: the `harness/data.py prepare` fingerprint, the full `run.py --device cuda --max-trials 32` stream, and `plot_run(run_dir)`'s 5 figures + `dashboard.summary`. View on GitHub without downloading Covertype. To re-run locally, compile the workflow and prepare the data as described above, then use the `run.py` command in Setup. The notebook run cell imports `google.colab` and needs adaptation outside Colab; its dashboard cell can run locally after installing the plotting requirements.
 
 ## Development checks
 

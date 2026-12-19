@@ -69,7 +69,7 @@ Every rejection is logged with a reason code and visible to the next `AnalyzeHis
 - Cells 1–2 are the Colab `gdown` bootstrap — **skip on local checkout** (you already have the code).
 - Last cell's log is the evidence viewer: `Setup 0.3415 → Accepts at 0.377/0.398/0.4945/0.557/0.6425/0.66/0.722/0.7405`.
 
-For a local re-run that regenerates the log, execute the notebook's final `!python run.py --model $NEMOIR_MODEL --max-trials 25` cell after setting `NEMOIR_API_KEY` (or `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`).
+For a local re-run, compile the workflow as described above and run `python run.py --model "$NEMOIR_MODEL" --max-trials 25` after setting `NEMOIR_API_KEY` (or `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`). The notebook's run cell imports `google.colab` and needs adaptation outside Colab.
 
 ## Development checks
 
