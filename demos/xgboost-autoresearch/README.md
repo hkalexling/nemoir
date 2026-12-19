@@ -143,3 +143,10 @@ pytest -m "not slow"  # synthetic harness, no Covertype download
 
 The demo tests use synthetic data, a fake model, and a fake deterministic
 harness; they do not download Covertype or contact an LLM provider.
+
+## Check the workflow locally
+
+With `nemo` on PATH, run `.venv/bin/python -m pytest -q tests` from
+this demo directory. The integration tests compile the workflow and use
+scripted model and harness responses. They skip compilation when the CLI
+is unavailable.

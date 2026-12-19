@@ -39,7 +39,7 @@ from nemoir_runtime import (
 from nemoir_runtime.events import WorkflowEvent
 from nemoir_runtime.models import ModelResponse, ModelToolCall
 
-from tests.conftest import DEMO_ROOT, RUNTIME_SRC
+from tests.conftest import DEMO_ROOT
 
 
 # ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ def _nemo_binary() -> Path:
     from tests.conftest import NEMO_PATH
 
     if NEMO_PATH is None:
-        pytest.skip("nemo binary not found (build with `cargo build --release` in compiler/)")
+        pytest.skip("install nemo and add it to PATH to test generated packages")
     return NEMO_PATH
 
 
@@ -84,8 +84,6 @@ def _import_compiled(out_dir: Path) -> Any:
 
     if str(out_dir) not in sys.path:
         sys.path.insert(0, str(out_dir))
-    if str(RUNTIME_SRC) not in sys.path:
-        sys.path.insert(0, str(RUNTIME_SRC))
 
     import covertype_xgb_autoresearch  # type: ignore[import-not-found]
 
