@@ -139,3 +139,6 @@ pytest -m "not slow"  # synthetic harness, no Covertype download
 
 The demo tests use synthetic data, a fake model, and a fake deterministic
 harness; they do not download Covertype or contact an LLM provider.
+
+The recorded dependency lock describes an earlier run; regenerate it for the
+current runtime requirement before using it for a new run.

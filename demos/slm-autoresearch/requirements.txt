@@ -1,7 +1,7 @@
 # SLM Autoresearch — minimal runtime deps.
 # Install: pip install -r requirements.txt
 # For GPU / 8-bit: pip install bitsandbytes
-nemoir-runtime>=0.9,<1
+nemoir-runtime>=0.17.0,<1
 python-dotenv>=1.0,<2
 # HF stack for harness/train.py + eval.py
 torch>=2.0

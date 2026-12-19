@@ -76,3 +76,6 @@ nemo compile autoresearch.nemo --target python -o /tmp/slm-pkg
 python -m py_compile harness/*.py candidate.py
 # tests are in the private meta repo; public demo ships the viewer notebook as its test
 ```
+
+The recorded dependency lock describes an earlier run; regenerate it for the
+current runtime requirement before using it for a new run.

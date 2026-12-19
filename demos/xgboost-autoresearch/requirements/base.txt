@@ -6,7 +6,7 @@
 numpy>=1.26,<3
 scikit-learn>=1.4,<2
 xgboost>=2.0,<4
-nemoir-runtime>=0.11,<1
+nemoir-runtime>=0.17.0,<1
 python-dotenv>=1.0,<2
 pytest>=8,<10
 
