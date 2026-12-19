@@ -2,7 +2,7 @@
 
 These are small, self-contained workflows intended for learning and public compiler validation. They do not include provider credentials, generated packages, or runtime-specific setup.
 
-All commands below assume the `nemo` binary is already installed and available on your `PATH`.
+All commands below assume the `nemo` binary is [installed and available on your `PATH`](../docs/getting-started.md#install-the-cli).
 
 | Example | Demonstrates | Suitable target |
 | --- | --- | --- |

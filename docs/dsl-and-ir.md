@@ -125,11 +125,54 @@ The DSL has two numeric surfaces:
 - Structured JSON literals in `exec:` arguments additionally support exponent
   notation such as `1e6`, `3.5E-2`, and `-2E+4`.
 
-Structured JSON exec literals are available for `json`-typed deterministic
-arguments and may be objects, arrays, strings, numbers, booleans, or `null`.
-Current public behavior is JSON-shaped but narrower than full JSON string
-escaping: JSON strings accept plain characters and `\"`, but other backslash
-escapes are not part of the DSL surface.
+For `browser.js.run`, the `input` argument is a JSON value. Compiler 0.1.12
+and Web runtime 0.6.2 support objects, arrays, numbers, booleans, `null`
+and strings. A quoted string stays a string, even when it looks like JSON.
+The JavaScript code must still be a trusted, compile-time string literal.
+
+To combine constants and data from the workflow, put unquoted input or
+prior-stage references in the values of objects and arrays. Object keys
+must be quoted. The following example counts characters and passes a
+computed count to the next stage.
+
+```nemo
+workflow CountCharacters {
+  input { essay: string }
+
+  stage @entry Count {
+    exec: browser.js.run(
+      code: "return { count: input.essay.length };",
+      input: { "essay": essay }
+    )
+    output: { count: number }
+    transition else => Done
+  }
+
+  stage @exit Done {
+    exec: browser.js.run(
+      code: "return { count: input.stats[0] };",
+      input: { "stats": [Count.count] }
+    )
+    output: { count: number }
+  }
+}
+```
+
+`"essay"` in a value position is literal text. Bare `essay` refers to the
+workflow input. Pass `{ "essay": "hello" }` to the generated Web agent
+to get a count of 5. With 0.1.11, supply a single `json` workflow input
+and pass the entire object from the host instead.
+
+Only `browser.js.run`'s `input` supports references inside containers.
+The Web target uses JavaScript numbers. Pass large integer identifiers
+as strings to avoid rounding beyond the safe integer range.
+Nested JSON strings use JSON escapes. A standalone string argument uses
+the ordinary DSL string syntax. The IR uses `literal` for static JSON
+and `ref` for references. A container with dynamic values uses
+`json_object` with a `fields` map or `json_array` with an `items` list.
+Each child is itself an expression. These forms are Web-only. Python
+generation rejects them, as well as literal objects, arrays and null in
+exec arguments. A JSON object with a key named `kind` is still data.
 
 ## 4. Stages
 
@@ -171,7 +214,7 @@ Exec arg values currently support only:
 - prior stage output refs: `Stage.field`
 - string literals
 - multi-line string literals
-- structured JSON literals
+- structured JSON literals and, for `browser.js.run` input, references inside objects and arrays
 
 Expressions such as arithmetic, boolean operators, method calls, and bound refs
 are rejected in exec args.
@@ -1252,7 +1295,7 @@ For worked examples of the current semantics, prefer these public files:
 ## Appendix A. Complete normative EBNF grammar
 
 <!-- complete-normative-ebnf:start -->
-<!-- grammar-pest-sha256: ec8711699aa8b9a5542983fdf7dee5b25b874b29f761f9b41561bd2f6f3962f8 -->
+<!-- grammar-pest-sha256: d9facdf63de8ca27102b5813ac775d9291a7e47160e129bfff40c69bacf48dfb -->
 
 The following grammar is a readable EBNF rendering of the current public DSL
 surface. Whitespace and `//` line comments may appear between tokens unless a
@@ -1381,22 +1424,19 @@ exec_arg_list       = exec_arg, { ",", exec_arg } ;
 exec_arg            = ident, ":", exec_value ;
 exec_value          = multiline_string
                     | single_line_string
-                    | json_value
-                    | ident
-                    | ident, ".", ident ;
-
-json_value          = json_object
-                    | json_array
-                    | json_string
-                    | json_number
-                    | json_bool
-                    | json_null ;
+                    | json_literal
+                    | json_ref ;
+json_ref            = ident, [ ".", ident ] ;
+json_literal        = json_object | json_array | json_number | json_bool | json_null ;
+json_value          = json_literal | json_string | json_ref ;
 json_object         = "{", [ json_member, { ",", json_member } ], "}" ;
 json_member         = json_string, ":", json_value ;
 json_array          = "[", [ json_value, { ",", json_value } ], "]" ;
 json_string         = '"', { json_char }, '"' ;
-json_char           = '\\"' | json_plain_char ;
-json_number         = [ "-" ], digit, { digit },
+json_char           = json_escape | json_plain_char ;
+json_escape         = '\', ( '"' | '\' | "/" | "b" | "f" | "n" | "r" | "t"
+                    | "u", hex_digit, hex_digit, hex_digit, hex_digit ) ;
+json_number         = [ "-" ], ( "0" | nonzero_digit, { digit } ),
                       [ ".", digit, { digit } ],
                       [ ( "e" | "E" ), [ "+" | "-" ], digit, { digit } ] ;
 json_bool           = "true" | "false" ;
@@ -1416,7 +1456,9 @@ Lexical notes:
 - `single_line_char` means any non-newline character except `"` and bare `\\`,
   plus the escape `\"`.
 - `multiline_char` means any character sequence other than the closing `"""`.
-- `json_plain_char` means any character except `"` and bare `\\`.
+- `json_plain_char` excludes double quotes, backslashes and control characters U+0000 through U+001F.
+- `nonzero_digit` is `1` through `9`. `hex_digit` is a digit or an ASCII letter A through F (either case).
+- References within containers are valid only for the `input` of `browser.js.run`.
 - Supported annotations are `@entry`, `@exit`, `@verifier(class)`, and
   `@commit(class, ...)`; any other annotation spelling is rejected.
 - `provider_field` requires at least one field, and `string_list` contains one

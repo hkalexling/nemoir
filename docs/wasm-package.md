@@ -9,7 +9,7 @@ The package is used by the browser editor application for in-browser validation 
 
 The package API provides analysis and generation for DSL and visual documents.
 
-## Checking source with 0.1.11
+## Checking source with 0.1.12
 
 ```js
 import init, { analyze, generate, metadata } from "@nemoir/compiler-wasm";
@@ -26,7 +26,8 @@ if (result.ok) {
 
 Here `source` is a string containing a complete workflow. Serve the WASM
 asset alongside the JavaScript module. Check the returned workflow IR for
-its version. The compiler supports both 0.1 and 0.2 workflows. Generating
+its version. The top-level `metadata().irVersion` value describes the
+legacy schema. The compiler supports both 0.1 and 0.2 workflows. Generating
 a package can fail for a particular target after analysis succeeds.
 For visual input pass a parsed `document` to `analyzeVisual` or
 `generateVisual`. See [target compatibility](compatibility.md) for the

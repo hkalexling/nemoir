@@ -6,7 +6,7 @@ A Python-targeted workflow that makes file access and write authorization explic
 - every `fs.write` first requires an `fs.read` of the same path; and
 - a user confirmation is required before the write proceeds.
 
-With `nemo` on your `PATH`, compile it to a generated Python package from the repository root:
+With [`nemo` on your `PATH`](../../docs/getting-started.md#install-the-cli), compile it to a generated Python package from the repository root:
 
 ```bash
 nemo compile \

@@ -46,7 +46,7 @@ versa.
 | `none` | No artifact | Useful for lowering and optional IR dumping only. Accepts contract-bearing IR. |
 | `visualizer` | Standalone HTML file | No separate NemoIR runtime package is required for the generated HTML artifact. Rejects contract-bearing IR today. |
 | `python` | Python package | Generated `pyproject.toml` currently requires Python `>=3.11` and [`nemoir-runtime`](https://github.com/hkalexling/nemoir-python-runtime) `>=0.17.0` (which provides the generated-manifest contract types plus verifier-evidence/commit enforcement, `CommitResult`, atomic `fs.publish_snapshot`, and the run-time `preserves:` check). The 0.17.0 loader refuses a package that an earlier compiler emitted for a workflow with `preserves:`, because its manifest lacks the field; regenerate such packages. Preserves version-bound commits with both supported admission bindings (exact `snapshot_handle` identity and the weaker `live_admission` admission-time equality check) and atomic snapshot publication. |
-| `web` | Vite/TypeScript app | Generated `package.json` currently uses [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) `^0.6.0` and [`@nemoir/web-ui`](https://github.com/hkalexling/nemoir-web-ui) `^0.3.0` by default. Rejects contract-bearing IR. |
+| `web` | Vite/TypeScript app | Generated `package.json` currently uses [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) `^0.6.2` and [`@nemoir/web-ui`](https://github.com/hkalexling/nemoir-web-ui) `^0.3.0` by default. Rejects contract-bearing IR. |
 
 ## Web target compatibility
 

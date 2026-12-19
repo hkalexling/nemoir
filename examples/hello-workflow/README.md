@@ -7,7 +7,7 @@ A minimal model-driven workflow with a typed input, an entry stage, and an exit 
 
 ## CLI (`.nemo` source)
 
-With `nemo` on your `PATH`, run these commands from the repository root.
+With [`nemo` on your `PATH`](../../docs/getting-started.md#install-the-cli), run these commands from the repository root.
 
 ```bash
 nemo check examples/hello-workflow/hello.nemo

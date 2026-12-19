@@ -72,6 +72,100 @@ Generated packages currently declare:
 - Python `>=3.11`
 - `nemoir-runtime>=0.17.0`
 
-## Runtime docs
+## Run a generated package
 
-This compiler guide covers emitted package structure only. Runtime setup, execution, tool registration, model adapters, and package APIs belong to the public [`nemoir-runtime`](https://github.com/hkalexling/nemoir-python-runtime) documentation.
+Install the generated directory with `pip`; this also installs
+`nemoir-runtime` from PyPI. Then import `Agent` and `AgentInput` from the
+generated package and construct the agent with keyword arguments:
+
+| Argument | Meaning |
+| --- | --- |
+| `model` | A LiteLLM model name such as `"openai/gpt-4o-mini"`, or any object with an `async complete(request)` method returning `nemoir_runtime.ModelResponse`. A scripted object runs offline. |
+| `tools` | A `nemoir_runtime.ToolRegistry` with a tool for each capability the workflow uses. The runtime mediates `fs.publish_snapshot` itself, so it needs no tool. Construction raises `MissingCapabilityError` when a required tool is missing. |
+| `host_config` | Required only when the workflow's contract declares subject providers or effects, as the report example does. A `ContractHostConfig` maps each contract root to an absolute host directory and sets the effect workspace root. |
+| `trace`, `defaults`, `contract_trace_factory` | Optional trace configuration, default `RunOptions`, and per-run contract ledger. |
+
+`await agent.run(AgentInput(...))` returns `AgentResult`, whose `output` is
+the typed `AgentOutput` and whose `commit_result` is set for contract-bearing
+workflows. `agent.stream(...)` yields `WorkflowEvent` values instead.
+
+The official tools in `nemoir_runtime.official_tools` cover the Python
+capabilities: `read_file` (`fs.read`), `write_file` and `edit_file`
+(`fs.write`), `run_shell` (`os.shell`), `ask_user` (`user.elicit`) and
+`confirm_user` (`user.confirm`). A verifier stage with output
+`{ passed: bool }` uses `run_check`. No official tool covers the
+browser capabilities. Python generation accepts `browser.js.run` only when
+its arguments are string, number or boolean literals or single references;
+it rejects object, array and `null` literals and containers with
+references. Such a stage also needs a custom handler registered by the
+host. The official shell tools run commands under
+[Linux shell confinement](https://github.com/hkalexling/nemoir-python-runtime#linux-shell-confinement)
+by default.
+
+For an ordinary workflow, see the offline hello run in
+[Getting started](../getting-started.md#run-the-python-package-offline). The
+following program runs the
+[report example](../../examples/report-review/) with a scripted model and
+the real verifier on Linux. Compile and install it first:
+
+```sh
+nemo compile examples/report-review/report-review.nemo --target python -o /tmp/report-example
+python3 -m venv /tmp/report-venv
+/tmp/report-venv/bin/python -m pip install /tmp/report-example
+```
+
+Save this as `run_report.py` and run `/tmp/report-venv/bin/python run_report.py`.
+
+```python
+import asyncio
+import tempfile
+from pathlib import Path
+
+from nemoir_runtime import ContractHostConfig, ModelResponse, ToolRegistry
+from nemoir_runtime.official_tools import run_check
+from report_review import Agent, AgentInput
+
+
+class ScriptedModel:
+    """Offline stand-in for a model. Every model stage returns {}."""
+
+    async def complete(self, request):
+        return ModelResponse(content="{}")
+
+
+async def review(text):
+    workspace = Path(tempfile.mkdtemp()).resolve()
+    (workspace / "reports").mkdir()
+    (workspace / "reports" / "summary.txt").write_text(text)
+    agent = Agent(
+        model=ScriptedModel(),
+        tools=ToolRegistry([run_check]),
+        host_config=ContractHostConfig(
+            roots={"workspace": workspace},
+            effect_workspace_root=workspace,
+        ),
+    )
+    result = await agent.run(AgentInput())
+    published = workspace / "published" / "report" / "reports" / "summary.txt"
+    print(repr(text), result.commit_result.status, published.exists())
+
+
+asyncio.run(review("Quarterly results\n"))
+asyncio.run(review(""))
+```
+
+Expected output:
+
+```text
+'Quarterly results\n' admitted True
+'' exited False
+```
+
+The nonempty report passes the check, and the runtime publishes the
+verified snapshot under `published/report`. The empty report reaches
+`Decline` and nothing is published. The workflow input is empty because the
+report comes from the trusted `workspace` root, not from a workflow value.
+
+Model adapters, tool authoring, policies and trace options are documented in
+the [`nemoir-runtime`](https://github.com/hkalexling/nemoir-python-runtime)
+README.

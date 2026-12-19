@@ -23,7 +23,7 @@ by the browser compiler or the `@nemoir/compiler-wasm` API; see the
 
 ## Compiler and runtime compatibility
 
-These guides describe compiler 0.1.11. Check your CLI with `nemo build-info`
+These guides describe compiler 0.1.12. Check your CLI with `nemo build-info`
 or inspect `metadata().compilerVersion` in the browser package. Downloads
 may be older than this documentation.
 
@@ -33,11 +33,15 @@ may be older than this documentation.
   [Linux shell confinement](https://github.com/hkalexling/nemoir-python-runtime#linux-shell-confinement) by default.
 - Ordinary workflows (IR 0.1) also support Web and visualization output,
   subject to [target compatibility](docs/compatibility.md). Generated Web apps
-  use `@nemoir/web-runtime ^0.6.0` and `@nemoir/web-ui ^0.3.0`.
+  use `@nemoir/web-runtime ^0.6.2` and `@nemoir/web-ui ^0.3.0`.
 - The [browser compiler](docs/browser-compiler.md) analyzes workflows and
   exports source packages locally. Visual authoring supports ordinary workflows.
 
 ## Getting started
+
+[Open the browser compiler](https://hkalexling.github.io/nemoir-web-compiler/)
+to try the examples without installing the CLI. For a local installation,
+[download the CLI and clone the examples](docs/getting-started.md).
 
 For user-facing compiler documentation, start with [docs/README.md](docs/README.md).
 

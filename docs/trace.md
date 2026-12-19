@@ -12,8 +12,8 @@ workflow source ──► Agent Workflow IR ──► generated Python / web app
                                                 │
                      ┌──────────────────────────┼──────────────────────────┐
                      ▼                          ▼                          ▼
-              verify / publish            static viewer             public Gist atlas
-              (nemotrace CLI)             (local file or Gist)      (catalog + pinned links)
+              verify / publish            static viewer             public Gist
+              (nemotrace CLI)             (local file or Gist)      (pinned revision links)
 ```
 
 A trace is evidence, not a guarantee. It records what the runtime observed; it does not prove that a workflow is safe, that a model told the truth, or that the external world reached a particular state after an interrupted side effect.
@@ -136,6 +136,10 @@ nemotrace verify run.nemotrace --replay file:./pw.txt   # + taped replay
 
 `nemotrace-js` from [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) accepts the same arguments. `--unlock` and `--replay` are mutually exclusive and take a passphrase source of `env:VAR`, `file:PATH`, or `prompt`. Output is a stable `key: value` report; the exit code is `0` when the requested level passed, `1` when it failed, and `2` for usage errors. Passphrase values, vault plaintext, and stack traces are never printed.
 
+For taped replay of Web workflows with references nested in
+`browser.js.run` JSON inputs, use `nemotrace-js` from Web runtime 0.6.2
+or later. Python runtime 0.17.0 cannot replay these expression forms.
+
 ## Publishing a trace
 
 An `audit` trace is safe-by-default local capture, not automatically safe to post. Publication is a separate, reviewed transform:
@@ -159,7 +163,7 @@ Redaction reduces risk; it cannot prove that reviewed identifiers or approved sc
 
 ## Viewing a trace
 
-The static viewer is client-only: local files never leave the browser, nothing is executed, and trace strings are rendered as inert text.
+Open the viewer at <https://hkalexling.github.io/nemoir-tracer/>. The static viewer is client-only: local files never leave the browser, nothing is executed, and trace strings are rendered as inert text.
 
 - **Local file**: drag the `.nemotrace` file onto the viewer, or use the file picker. A vault trace shows an explicit unlock action and keeps decrypted records in memory until you lock the trace. While unlocked, the event inspector shows the private evidence recorded for the selected event — model messages and responses, tool inputs and results, bound policy values, full stage outputs — and the timeline marks visits that hold vault records. A value with no vault record keeps its redaction marker.
 - **Public Gist**: `https://hkalexling.github.io/nemoir-tracer/<gist-id>` loads the latest
@@ -167,7 +171,7 @@ The static viewer is client-only: local files never leave the browser, nothing i
   pins an immutable revision and is the form to cite. The viewer loads the single `.nemotrace`
   file in the Gist, re-verifies it, and refuses a Gist that contains a replay vault.
 
-The viewer renders the workflow graph, a stage-visit timeline, an event inspector, a quality card (integrity, structural, semantic, and replayability status). Keyboard playback steps the ledger without executing anything. `/library` renders the bundled static catalog: published entries link to their pinned Gist route, and an entry that is not published is labeled as such and can only open the fixture copy bundled with the site.
+The viewer renders the workflow graph, a stage-visit timeline, an event inspector, a quality card (integrity, structural, semantic, and replayability status). Keyboard playback steps the ledger without executing anything.
 
 ## Legacy event streams
 

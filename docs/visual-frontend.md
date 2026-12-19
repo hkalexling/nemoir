@@ -232,10 +232,11 @@ capability set) apply identically; see [Compatibility](compatibility.md).
 
 The browser editor is a separate surface. This guide documents the
 compiler-side document contract and the WASM entry points above; its UI behavior
-is documented in [Browser compiler](browser-compiler.md). The current browser
-app authors the document in-memory and has no persistence, import/export, or
-DSL/visual conversion. These UI limits do not change the programmatic WASM
-contract.
+is documented in [Browser compiler](browser-compiler.md). In the
+[hosted editor](https://hkalexling.github.io/nemoir-web-compiler/), choose
+**Visual editor** and **Import .visual.json** to open a document up to
+1 MiB from your device. The canvas stays in memory. The app does not
+persist edits, export editable documents or convert DSL to a visual document.
 
 ## Example
 

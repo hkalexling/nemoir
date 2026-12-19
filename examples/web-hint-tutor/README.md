@@ -1,6 +1,6 @@
 # Web hint tutor
 
-A browser-compatible workflow that demonstrates conditional transitions, optional data flow, and `user.elicit`. It uses only capabilities supported by the web backend. With `nemo` on your `PATH`, run this command from the repository root.
+A browser-compatible workflow that demonstrates conditional transitions, optional data flow, and `user.elicit`. It uses only capabilities supported by the web backend. With [`nemo` on your `PATH`](../../docs/getting-started.md#install-the-cli), run this command from the repository root.
 
 ```bash
 nemo compile \
