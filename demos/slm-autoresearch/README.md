@@ -17,20 +17,21 @@ NemoIR policies gate model-visible tool calls. Candidate training runs under `ha
 
 ## Setup
 
-Use compiler 0.1.11 and `nemoir-runtime>=0.17.0`. Confirm that the
+Use compiler 0.1.11 or 0.1.12 and `nemoir-runtime>=0.17.0`. Confirm that the
 matching runtime is available before installing the requirements. The
 notebook and recorded dependency locks describe a previous run.
 
-
-Python 3.11+ plus a modest HF stack. On a fresh checkout:
+Use Python 3.12 for the following commands. The driver needs a model provider.
+The harness requires PyTorch, Transformers, PEFT, datasets, Accelerate and
+evaluation packages from `requirements.txt`. Allow several GB for dependencies,
+model weights and GLUE/MNLI data. Use a suitable GPU for training. The
+bitsandbytes package is optional unless using 8-bit training.
 
 ```bash
 git clone https://github.com/hkalexling/nemoir.git
 cd nemoir/demos/slm-autoresearch
 
 python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/pip install bitsandbytes    # Colab parity; optional for CPU-only eval
 ```
 
 `harness/benchmarks.yml` pins the public profile: **GLUE/MNLI** `nyu-mll/glue` `mnli` — `train` (4000 reserve, `TRAIN_EXAMPLES=500` default) and `validation_matched` (2000 eval, `EVAL_EXAMPLES=2000`).
@@ -40,6 +41,7 @@ Compile the workflow (generated files are intentionally not committed):
 ```bash
 nemo check autoresearch.nemo
 nemo compile autoresearch.nemo --target python -o . --dump-ir
+.venv/bin/python -m pip install -r requirements.txt -e .
 ```
 
 Set `NEMOIR_MODEL` and `NEMOIR_API_KEY` in `.env` (copy `.env.example`) or in the environment — any LiteLLM-compatible provider works (`openai/gpt-4o-mini`, `deepseek/deepseek-chat`, `anthropic/claude-3-5-sonnet`, or an OpenAI-compatible base URL via `NEMOIR_API_BASE`). Then start a bounded run:
@@ -66,10 +68,10 @@ Every rejection is logged with a reason code and visible to the next `AnalyzeHis
 
 [`demo.ipynb`](demo.ipynb) contains **pre-rendered outputs** for the entire 25-trial campaign, so you can see the model's tool calls, scores, and final report on GitHub without running anything:
 
-- Cells 1–2 are the Colab `gdown` bootstrap — **skip on local checkout** (you already have the code).
+- The Colab setup cells fetch the CLI and public source, compile the workflow and install the harness requirements. Skip them on a local checkout.
 - Last cell's log is the evidence viewer: `Setup 0.3415 → Accepts at 0.377/0.398/0.4945/0.557/0.6425/0.66/0.722/0.7405`.
 
-For a local re-run, compile the workflow as described above and run `python run.py --model "$NEMOIR_MODEL" --max-trials 25` after setting `NEMOIR_API_KEY` (or `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`). The notebook's run cell imports `google.colab` and needs adaptation outside Colab.
+For a local re-run, compile the workflow as described above and run `.venv/bin/python run.py --max-trials 25` after setting `NEMOIR_API_KEY` (or `OPENAI_API_KEY` / `DEEPSEEK_API_KEY`). The notebook's run cell imports `google.colab` and needs adaptation outside Colab.
 
 ## Development checks
 

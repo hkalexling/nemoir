@@ -23,23 +23,29 @@ no ecological or medical claim.
 
 ## Setup
 
-Use compiler 0.1.11 and `nemoir-runtime>=0.17.0`. Confirm that the
+Use compiler 0.1.11 or 0.1.12 and `nemoir-runtime>=0.17.0`. Confirm that the
 matching runtime is available before installing the requirements. The
 notebook and recorded dependency locks describe a previous run.
 
-
-Use a Python 3.11 or 3.12 environment (the host's Python 3.14 may not have
-compatible ML wheels):
+Python 3.12 is recommended. The synthetic tests also run on Linux with Python 3.14.
 
 ```bash
 git clone https://github.com/hkalexling/nemoir.git
 cd nemoir/demos/xgboost-autoresearch
 python -m venv .venv
-.venv/bin/pip install -r requirements.txt
 ```
 
 `requirements/lock/py312-linux.txt` records the environment used for the
 local CPU feasibility check; regenerate a lock for other platforms.
+
+Compile the workflow; generated files are intentionally not hand-edited or
+committed:
+
+```bash
+nemo check autoresearch.nemo
+nemo compile autoresearch.nemo --target python -o . --dump-ir
+.venv/bin/python -m pip install -r requirements.txt -e .
+```
 
 Prepare and fingerprint the public data before an agent run:
 
@@ -50,14 +56,6 @@ Prepare and fingerprint the public data before an agent run:
 This creates ignored `data/` artifacts, including `dataset_manifest.json`,
 locked split indices, and `split_manifest.json`. The harness records UCI
 Covertype attribution/source/license and a canonical content fingerprint.
-
-Compile the workflow; generated files are intentionally not hand-edited or
-committed:
-
-```bash
-nemo check autoresearch.nemo
-nemo compile autoresearch.nemo --target python -o . --dump-ir
-```
 
 Set `NEMOIR_MODEL` and `NEMOIR_API_KEY` in `.env` (copy `.env.example`), then
 start a bounded run:
@@ -115,7 +113,7 @@ dashboard = plot_run("runs/20260719T075416Z-b08eef4e")
 dashboard.summary
 ```
 
-In Colab, run the same Python cell from the extracted demo directory after
+In Colab, run the same Python cell from the cloned demo directory after
 `run.py` exits. The helper renders five inline Matplotlib figures: validation
 score trajectory, trial outcomes/training cost, hyperparameter trajectory,
 selection-vs-confirmation comparison, and a separately labelled held-out final
