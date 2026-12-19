@@ -35,7 +35,7 @@ Every trace has two parts: a **public ledger** that is safe by default, and an o
 | Paths | registered aliases (`$workspace/…`) or opaque refs | aliases plus configured detail |
 | Credentials, transport headers, environment | never | never |
 
-Typed annotations let trusted host code attach domain facts — for example an autoresearch trial verdict — as data with a declared namespace and schema. The viewer renders known namespaces specially and unknown ones as generic cards; it never executes annotation content.
+Typed annotations let trusted host code attach domain facts as data with a declared namespace and schema. The viewer renders known namespaces specially and unknown ones as generic cards; it never executes annotation content.
 
 ## Container layout
 
@@ -100,7 +100,7 @@ from nemoir_runtime.trace import TraceConfig
 agent = Agent(
     model=model,
     tools=tools,
-    trace=TraceConfig(path=Path("runs/2026-09-12/run.nemotrace")),
+    trace=TraceConfig(path=Path("runs/example/run.nemotrace")),
 )
 result = await agent.run(inputs)
 ```
@@ -130,7 +130,7 @@ nemotrace verify run.nemotrace --unlock env:VAULT_PW    # + semantic evidence
 nemotrace verify run.nemotrace --replay file:./pw.txt   # + taped replay
 ```
 
-`nemotrace-js` from `@nemoir/web-runtime` accepts the same arguments. `--unlock` and `--replay` are mutually exclusive and take a passphrase source of `env:VAR`, `file:PATH`, or `prompt`. Output is a stable `key: value` report; the exit code is `0` when the requested level passed, `1` when it failed, and `2` for usage errors. Passphrase values, vault plaintext, and stack traces are never printed.
+`nemotrace-js` from [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) accepts the same arguments. `--unlock` and `--replay` are mutually exclusive and take a passphrase source of `env:VAR`, `file:PATH`, or `prompt`. Output is a stable `key: value` report; the exit code is `0` when the requested level passed, `1` when it failed, and `2` for usage errors. Passphrase values, vault plaintext, and stack traces are never printed.
 
 ## Publishing a trace
 
@@ -163,7 +163,7 @@ The static viewer is client-only: local files never leave the browser, nothing i
   pins an immutable revision and is the form to cite. The viewer loads the single `.nemotrace`
   file in the Gist, re-verifies it, and refuses a Gist that contains a replay vault.
 
-The viewer renders the workflow graph, a stage-visit timeline, an event inspector, a quality card (integrity, structural, semantic, and replayability status), and — for the autoresearch annotation namespace — a trial table and trajectory. Keyboard playback steps the ledger without executing anything. `/library` renders the bundled static catalog: published entries link to their pinned Gist route, and an entry that is not published is labeled as such and can only open the fixture copy bundled with the site.
+The viewer renders the workflow graph, a stage-visit timeline, an event inspector, a quality card (integrity, structural, semantic, and replayability status). Keyboard playback steps the ledger without executing anything. `/library` renders the bundled static catalog: published entries link to their pinned Gist route, and an entry that is not published is labeled as such and can only open the fixture copy bundled with the site.
 
 ## Legacy event streams
 
@@ -177,8 +177,8 @@ The viewer still imports them, but labels the result permanently as `legacy · p
 | --- | --- |
 | Artifact format | `nemoir.trace/0.1` |
 | Public ledger | newline-delimited JSON, `snake_case`, unknown future fields tolerated |
-| Trace support in `nemoir-runtime` | `>= 0.11.0` (vault operations need the `trace` extra: `pip install "nemoir-runtime[trace]"`) |
-| Trace support in `@nemoir/web-runtime` | `^ 0.6.0` |
+| Trace support in [`nemoir-runtime`](https://github.com/hkalexling/nemoir-python-runtime) | `>= 0.11.0` (vault operations need the `trace` extra: `pip install "nemoir-runtime[trace]"`) |
+| Trace support in [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime) | `^ 0.6.0` |
 | Public publication budget | 8 MiB compressed; larger traces must be reduced, not split |
 
 A reader with the same format major version tolerates unknown fields and ignores what it does not recognize. Readers reject malformed, truncated, duplicate-entry, and oversized archives, and enforce entry-count, byte, and compression-ratio limits before rendering.

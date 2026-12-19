@@ -39,8 +39,21 @@ At a high level:
 - `_manifest.py` embeds the compiled workflow manifest as Python data.
 - `workflow.json` is the compiled workflow IR as inspectable JSON.
 - `trace-provenance.json` is the safe provenance resource (frontend, target, compiler version, IR fingerprint) that binds a trace to this exact compiled IR. See [Trace artifacts](../trace.md).
-- `types.py` defines typed `AgentInput`, `AgentOutput`, and `AgentResult` shapes.
-- `_agent.py` defines the generated agent wrapper, which accepts an optional trace configuration per agent or per run.
+- `types.py` defines typed `AgentInput`, `AgentOutput`, and `AgentResult`
+  shapes. For a package compiled from a workflow that declares an execution
+  contract, `AgentResult.commit_result` carries the terminal
+  `agent-workflow.commit-result/v1` record (`exited`, `admitted`, or `error`);
+  a denied commit raises with the `denied` record attached, and a commit that
+  fails after admission raises with the `error` record attached (preserving
+  the admitted classes and any failed publication effect record).
+- `_agent.py` defines the generated agent wrapper, which accepts an optional
+  trace configuration per agent or per run. A contract-bearing wrapper also
+  accepts `host_config` (the trusted subject-root and effect-workspace
+  mappings) and `contract_trace_factory` (a per-run contract-ledger sink);
+  both are host configuration and are never synthesized from workflow values.
+  A `fs.publish_snapshot` stage is mediated by the runtime: the destination is
+  normalized under the trusted effect workspace root and the admitted snapshot
+  is published atomically, so the generated wrapper needs no tool for it.
 - `__init__.py` re-exports the generated entry points.
 
 ## Compiler-side naming and dependency rules
@@ -57,7 +70,7 @@ Compilation also fails if any workflow input id or exit-stage output field that 
 Generated packages currently declare:
 
 - Python `>=3.11`
-- `nemoir-runtime>=0.11.0`
+- `nemoir-runtime>=0.17.0`
 
 ## Runtime docs
 

@@ -22,4 +22,4 @@ The CLI commands apply to the `.nemo` examples. The matching
 [`hello.visual.json`](hello-workflow/hello.visual.json) document is consumed by
 the visual WASM API and covered by the visual frontend and package smoke tests.
 
-The CI workflow also compiles one representative artifact for each supported backend. Keep new examples small, deterministic to compile, and free of private data or credentials.
+The examples can also be compiled for their indicated targets.

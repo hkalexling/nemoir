@@ -1,10 +1,12 @@
 # The `.nemo` DSL and Agent Workflow IR
 
-Status: public normative reference for released NemoIR compiler behavior.
+Status: public normative reference for current NemoIR compiler behavior.
 This document defines the supported public `.nemo` authoring surface, its
 lowering semantics, and the resulting Agent Workflow IR contract.
-Implementation files, private fixtures, and internal source layout are not part
-of the public reference.
+Section 12 documents execution contracts. The Python target supports snapshot-bound
+verifier evidence, logical commit admission, atomic snapshot publication,
+`live_admission`, and trace projection; see the target and safety guides for
+requirements and limitations.
 
 The Agent Workflow IR described here is shared with the
 [visual frontend](visual-frontend.md), which lowers visual semantic documents
@@ -13,18 +15,11 @@ syntax and lowering rules in Sections 2-7 apply to `.nemo` source only.
 Sections 8-11 define shared capability, IR, validation, and execution behavior
 except where they explicitly describe current DSL behavior.
 
-Useful public examples and reference fixtures:
+Useful public examples:
 
 - [`../examples/hello-workflow/hello.nemo`](../examples/hello-workflow/hello.nemo)
 - [`../examples/policy-gated-edit/policy-gated-edit.nemo`](../examples/policy-gated-edit/policy-gated-edit.nemo)
 - [`../examples/web-hint-tutor/hint-tutor.nemo`](../examples/web-hint-tutor/hint-tutor.nemo)
-- [`../examples/reference-fixtures/coding-agent.nemo`](../examples/reference-fixtures/coding-agent.nemo)
-- [`../examples/reference-fixtures/coding-agent-ir.yml`](../examples/reference-fixtures/coding-agent-ir.yml)
-- [`../examples/reference-fixtures/judge_candidate.nemo`](../examples/reference-fixtures/judge_candidate.nemo)
-- [`../examples/reference-fixtures/judge_candidate-ir.yml`](../examples/reference-fixtures/judge_candidate-ir.yml)
-- [`../examples/reference-fixtures/policy_command_allowlist.nemo`](../examples/reference-fixtures/policy_command_allowlist.nemo)
-- [`../examples/reference-fixtures/hint_tutor.nemo`](../examples/reference-fixtures/hint_tutor.nemo)
-- [`../examples/reference-fixtures/hint_tutor-ir.yml`](../examples/reference-fixtures/hint_tutor-ir.yml)
 
 ## 1. Compiler model
 
@@ -50,6 +45,7 @@ High-level structure:
 workflow Name {
   input { ... }
   policy { ... }
+  contract { ... }
 
   stage @entry A { ... }
   stage B { ... }
@@ -61,16 +57,20 @@ Notes:
 
 - `input { ... }` is optional.
 - `policy { ... }` is optional.
+- `contract { ... }` is optional. It declares subject providers for the
+execution-contract surface documented in Section 12 and lowers the workflow to
+contract-bearing IR `0.2`.
 - A workflow with no stages is invalid.
 - If no stage is marked `@entry`, the first stage becomes the entry stage.
 - If no stage is marked `@exit`, the last stage becomes an exit stage.
 - Multiple `@entry` stages are invalid.
 - Multiple `@exit` stages are allowed.
 - Line comments use `//` and run to the end of the line.
-- Within a stage, each of `prompt:`, `input:`, `output:`, `requires:`, and
-  `exec:` may appear at most once.
-- The grammar accepts any `@ident` annotation spelling; released compiler
-  behavior recognizes only `@entry` and `@exit`.
+- A stage may carry several annotations.
+- Within a stage, each of `prompt:`, `input:`, `output:`, `requires:`,
+  `exec:`, `invalidates:`, and `binding:` may appear at most once.
+- Recognized annotations are `@entry`, `@exit`, `@verifier(class)`, and
+  `@commit(class, ...)`; any other annotation spelling is a parse error.
 
 ## 3. Types and literals
 
@@ -440,7 +440,7 @@ Validation rules:
 <!-- normative-capability-catalog:start -->
 ## 8. Normative capability catalog
 
-This section is the normative public capability catalog for released NemoIR DSL
+This section is the normative public capability catalog for current NemoIR DSL
 and IR authoring. The core catalog is a closed set of ten capability names.
 
 | Capability | Required params | Optional params |
@@ -490,10 +490,13 @@ The lowered IR type is `WorkflowIr`.
 WorkflowIr {
     ir_version: String,
     kind: String,
+    required_features: Vec<RequiredFeature>,
     source: Source,
     workflow: Workflow,
     inputs: Vec<Input>,
     capabilities: Vec<String>,
+    subject_providers: Vec<SubjectProvider>,
+    effect_profiles: Vec<EffectProfile>,
     policies: Vec<Policy>,
     nodes: Vec<Node>,
 }
@@ -501,10 +504,15 @@ WorkflowIr {
 
 Fixed top-level constants:
 
-- `ir_version == "0.1"`
+- `ir_version == "0.1"` for legacy IR, `"0.2"` for contract-bearing IR
+  (Section 12)
 - `kind == "workflow_ir"`
 - `workflow.transition_semantics.selection == "first_match_by_priority"`
 - `workflow.transition_semantics.no_match == "error_unless_exit"`
+
+The contract fields `required_features`, `subject_providers`, and
+`effect_profiles` are omitted entirely from the serialized form of legacy
+`0.1` IR and are always present (as `null`/`[]` when unset) in `0.2` IR.
 
 ### 9.1 Refs and expressions
 
@@ -542,6 +550,10 @@ Node {
     reads,
     writes,
     requires,
+    invalidates,
+    verifier_for,
+    commit_requires,
+    commit_binding,
     transitions,
     execution,
 }
@@ -555,16 +567,22 @@ Lowering notes:
 - `Stage.field` exec-arg reads lower with origin `exec_arg`.
 - `Write.type` stores the base type string plus array marker if present.
 - `Write.optional` carries `?` separately.
+- `invalidates`/`verifier_for`/`commit_requires`/`commit_binding` carry the
+  execution-contract roles and are `[]`/`null` on legacy and role-free stages
+  (Section 12).
 
 ### 9.3 Stage execution
 
 ```rust
 StageExecution::Model
 StageExecution::Tool { capability, args }
+StageExecution::PublishSnapshot { path, subject }
 ```
 
 - Model is the default.
 - Tool execution denotes a deterministic stage.
+- `PublishSnapshot` is the commit-bound publication intrinsic (Section 12);
+  it is the lowered form of `exec: fs.publish_snapshot(path, subject)`.
 - The current DSL emits only `Ref` and `Literal` expressions in tool args.
 - A deterministic-stage prompt, if present, is descriptive metadata only.
 
@@ -576,6 +594,7 @@ Policy {
     kind,
     trigger,
     requires,
+    confirmation,
     condition,
 }
 ```
@@ -583,9 +602,13 @@ Policy {
 Notes:
 
 - `Policy.id` is informational source text.
-- `kind` is `"before"` or `"deny"`.
+- `kind` is `"before"` or `"deny"`; IR validation rejects any other value
+  (for example `"Before"`) instead of carrying an inert policy.
 - `before` policies use `requires` and no `condition`.
 - `deny` policies use `condition` and no required condition-less form.
+- `confirmation` is the synthesized descriptor binding for
+  confirmation-protected effect-profile capabilities (Section 12); it is
+  `null` for every policy under `obligation_freshness/v1`.
 
 ### 9.5 Guards
 
@@ -625,6 +648,9 @@ The frontend checks, among other things:
 - disallowed method calls or `in [ ... ]` in transition conditions
 - invalid policy-expression names, arity, refs, and types
 - transition graph shape and reachability
+- execution-contract roles, providers, and `fs.publish_snapshot` shape
+  (`NIR-EC001`-`NIR-EC003`, `NIR-EC009`, `NIR-EC010`, and
+  `NIR-EC017`-`NIR-EC019`; Section 12)
 
 ### 10.2 IR validation
 
@@ -646,6 +672,36 @@ The IR validator checks, among other things:
 - exec args limited to the allowed `Ref`/`Literal` subset
 - policy refs restricted to inputs and bound vars
 - deny conditions must be boolean
+- contract-bearing `0.2` shape: role linkage to declared classes, exactly one
+  subject provider per class, provider field and pattern shape, commit binding
+  presence and mode, catalog effect-profile coverage, and the
+  `fs.publish_snapshot` constraints (`NIR-EC001`-`NIR-EC003`,
+  `NIR-EC009`-`NIR-EC011`, `NIR-EC017`-`NIR-EC019`; Section 12)
+- whole-workflow freshness and commit obligations: the `{none, dirty,
+  verified}` fixed point over `invalidates`/`@verifier` roles, the
+  first-match effective commit predicate, and evidence provenance for every
+  incoming edge of a `@commit` stage (`NIR-EC004`-`NIR-EC007`; Section 12.4),
+  computed over the effective (authored plus capability-inferred)
+  invalidation sets
+- designated-verdict shape and `preserves:` shape (`NIR-EC024`, `NIR-EC025`),
+  the `obligation_verdicts/v1` normal form (`NIR-EC024`, `NIR-EC025`), the
+  author-fixed verifier rule (`NIR-EC002`), and the designated-verdict
+  entailment at every protected commit edge (`NIR-EC022`, `NIR-EC023`;
+  Section 12.4)
+- unmediated commit effects: a protected commit that reaches a
+  subject-writing capability and does not publish its admitted snapshot with
+  `fs.publish_snapshot` must acknowledge it with `unbound_effect:`
+  (`NIR-EC028`; Section 12.1)
+- rejection of contract fields on legacy `0.1` IR rather than silent dropping
+
+The remaining execution-contract identifiers belong to generated-runtime
+enforcement. The generated Python runtime emits `NIR-EC012`-`NIR-EC016`
+(snapshot, evidence, admission, effect-descriptor, and live-admission
+denials), `NIR-EC020` (publication failure), `NIR-EC021` (non-publication
+post-admission commit failure), `NIR-EC027` (admission of current
+evidence whose designated verdict is not literally `True`), and `NIR-EC030`
+(a stage asserting `preserves: c` changed `c`'s live subject between its entry
+and exit; version-bound artifacts).
 
 ## 11. Target-neutral execution contract
 
@@ -669,26 +725,527 @@ selection, prompt rendering beyond the stored prompt text, or target-specific
 tool plumbing. It does standardize workflow structure, refs, policy intent,
 transition selection, and validation constraints.
 
-## 12. Public example workflows
+Contract-bearing IR adds a target-preservation rule: a target that cannot
+preserve a required feature, subject provider, effect profile, or the
+`fs.publish_snapshot` operation must reject the artifact (`NIR-EC011`) instead
+of dropping obligations. Unsupported non-version contract behavior is
+`NIR-EC008`. Silent downgrade is never permitted, so `0.1`-only targets and
+targets without `version_bound_subjects/v1` reject `0.2` IR. The Python target
+preserves the `source_tree` provider, the catalog `fs.write` effect profiles,
+both supported commit bindings (`snapshot_handle` and `live_admission`), and
+the `fs.publish_snapshot` operation. The
+`visualizer` and `web` targets reject contract-bearing IR; so does Python for
+artifacts it cannot preserve. `--target none` (lower, validate, and optionally
+dump) accepts every validated contract artifact.
+
+## 12. Execution contracts
+
+> **Status:** the authoring surface, lowering, IR fields, validation,
+whole-workflow obligation analysis, and target-rejection rules in this section
+are implemented, and the generated Python runtime enforces snapshot creation,
+verifier evidence, logical commit admission, both supported commit-admission
+bindings (exact `snapshot_handle` identity and the weaker `live_admission`
+admission-time equality check), and descriptor-bound confirmation
+for artifacts it preserves. The runtime admission boundary re-checks a
+hand-built contract's features, stage roles, provider kind and `nm1` shape, and
+confirmation bindings (including effect-profile catalog definition, uniqueness,
+and canonical profile-ID order), requires verifier completion to match and
+consume the entry recorded for the declared `@verifier(c)` pairing, refuses a
+trace sink bound to another run or IR, cancels an open verifier entry when
+its class is invalidated, validates the artifact IR digest, and refuses
+non-JSON-shaped workflow inputs, rebuilding every accepted value (including a
+`str`, `Path`, or container subclass) as a plain value (path-typed inputs are
+canonicalized to plain `pathlib` paths first; declared stage outputs are
+checked and rebuilt as one plain capture, including the terminal result), so
+bypassing the compiler cannot silently
+weaken
+enforcement. Atomic `fs.publish_snapshot`
+publication and the frozen `CommitResult`/`EffectRecord`/`PublicationId` ABI
+are implemented, and contract decisions are projected into `.nemotrace`
+archives as the typed `nemoir.contract/v1` family. Runtime guarantees remain
+bounded by the assumptions in
+[Safety and limitations](safety-and-limitations.md).
+
+### 12.1 Roles and the contract block
+
+An execution contract binds verification *classes* to subject providers and
+marks the stages that invalidate, verify, and commit them:
+
+```nemo
+workflow verified_publish {
+  policy {
+    before fs.write(path, content) requires user.confirm
+  }
+
+  contract {
+    subject candidate = source_tree(
+      root: workspace,
+      include: ["src/**"],
+      exclude: ["**/*_test.py"]
+    )
+  }
+
+  stage @entry Apply {
+    prompt: "Update the source files."
+    invalidates: candidate
+    requires: fs.write
+    transition else => Evaluate
+  }
+
+  stage @verifier(candidate) Evaluate {
+    exec: os.shell(command: "./run-tests")
+    output: { passed: bool }
+    transition if Evaluate.passed => Accept
+    transition else => Reject
+  }
+
+  stage @exit @commit(candidate) Accept {
+    binding: snapshot_handle
+    exec: fs.publish_snapshot(path: "dist/candidate", subject: candidate)
+  }
+  stage @exit Reject { prompt: "Report that verification failed." }
+}
+```
+
+- `invalidates: c1, c2` is a stage item declaring that successful execution of
+the stage may change the subject represented by each class. It is no longer the
+only source of invalidation: a stage that can reach a subject-writing
+capability is *inferred* to invalidate every class except, for a verifier, its
+own (see "Inferred invalidation" below). An explicit `invalidates:` is still
+needed on a stage whose capabilities the catalog classifies as non-writing but
+that changes a subject anyway.
+- `preserves: c1, c2` is a stage item that opts a stage out of the inferred
+invalidation of the listed classes. It asserts that the stage does not change
+those subjects; the compiler checks only its shape. In a version-bound
+artifact the generated runtime checks the assertion: it digests each listed
+class's live subject immediately before the stage body and after it returns,
+and stops the run with `NIR-EC030` (after clearing that class's evidence) if a
+digest changed. This holds under both commit bindings and for verifier stages
+that preserve another class. The check does not see a write reverted within the
+stage, a write made after the stage returns, or a write outside the selected
+files, and it compares the stage's exit with its entry, never with the verified
+version. When the asserting stage is itself a protected commit, the commit was
+admitted before its body ran, so the run ends `error` with `NIR-EC030` after
+the effect. In a
+freshness-only artifact the assertion is trusted. `note[NIR-EC031]` says which
+applies to each stage. A target that cannot run the check rejects version-bound
+IR carrying `preserves:` (`NIR-EC011`). It is
+legal on any stage that can reach a subject-writing capability, verifiers
+included; a verifier may not preserve its own class (`NIR-EC025`). A typical
+use is the later verifier of a sequential `CheckA -> CheckB -> Commit(a, b)`
+workflow whose `CheckB` runs a read-only shell check: `preserves: a` on
+`CheckB`.
+- `@verifier(c)` marks a deterministic `exec:` stage as the trusted producer of
+evidence for class `c`. This version supports exactly one verifier per class.
+A verifier must declare at least one output and must not invalidate its own
+class. A verifier must be *author-fixed* (`NIR-EC002`): every argument of its
+`exec:` call must be a literal (a stage output, a workflow input, or any other
+expression is rejected), and no `before` policy the verifier can reach may pass
+a workflow input to a required capability.
+- `verdict: f` (verifier stages only) names the verifier's *designated
+verdict*: a required (non-optional) `bool` output. If the item is omitted and
+the verifier has exactly one required `bool` output, that output is the
+verdict. A verifier whose class some `@commit` requires must have a
+designated verdict (`NIR-EC024` otherwise). Every protected commit requires
+the current verdict of each required class to be `true`, both statically
+(`NIR-EC022`/`NIR-EC023`, Section 12.4) and at run-time admission
+(`NIR-EC027`).
+- `@commit(c1, c2)` marks an exit stage that commits or publishes a subject and
+requires current evidence for every listed class. `@commit` is only valid on an
+exit stage.
+- `binding: snapshot_handle` (the default) or `binding: live_admission`
+selects the commit admission mode and is only valid on a `@commit` stage.
+- `unbound_effect: cap1, cap2` (`@commit` stages only) acknowledges that the
+commit's effect goes through the listed subject-writing capabilities rather
+than `fs.publish_snapshot`, so **the bytes it commits are not bound to the
+verified snapshot**; only admission (fresh evidence and a true verdict) is
+guaranteed. See "Unmediated commit effect" below.
+- A verification class is introduced by its `@verifier(c)` declaration.
+`invalidates`, `@commit`, and subject declarations must name a declared class.
+- `contract { subject c = provider }` declares the subject provider for class
+`c`; `provider_id` is the class name itself, and providers serialize sorted by
+`provider_id`.
+
+**Inferred invalidation.** Each catalog capability carries a
+`subject_writes` classification: `none` (`fs.read`, `user.elicit`,
+`user.confirm`, `browser.storage.read`, `browser.storage.write`),
+`path_param("path")` (`fs.write`), or `unbounded` (`os.shell`, `http.fetch`,
+`browser.js.run`, `browser.js.sandbox`). Unknown capability names are treated
+as writing (fail closed). Subject roots are logical `root_id`s that
+trusted host configuration resolves at run time, so the IR cannot tell which
+subject a path or a shell command touches. A stage *reaches* every capability
+in its `requires:` and, transitively, every capability a `before t requires
+r1, r2` policy runs when the stage calls a reached `t` (`deny` policies do not
+add capabilities). The effective invalidation set of a stage `n` in
+contract-bearing IR is therefore
+
+```text
+Inv(n) = invalidates(n)
+         ∪ { c | n reaches a capability with subject_writes ≠ none,
+                 c is a verification class of the workflow,
+                 c ∉ preserves(n),
+                 c is not n's own class if n is @verifier(c) }
+```
+
+The rule is part of the IR semantics,
+not a frontend rewrite, so no frontend can forget it. `nemo check` and `nemo
+compile` print `note[NIR-EC026]` for every stage, verifiers included, whose
+effective set adds classes to its authored set, naming the responsible
+capabilities and saying when one is reached only through a `before` policy.
+A verifier is never inferred to invalidate its *own* class: it runs on the
+runtime's materialization of that class's snapshot and its evidence is bound
+to that snapshot. Whether a write by the verifier to its own live subject is
+caught then depends on the binding (`snapshot_handle` publishes the verified
+snapshot anyway; `live_admission` detects it at admission; freshness-only
+artifacts do not detect it).
+
+**Normal form (`obligation_verdicts/v1`).** Every lowering path in this
+compiler materializes the effective set into `Node.invalidates` (authored
+classes in author order, then inferred classes sorted) and writes the resolved
+designated verdict into `Node.verdict`, and it adds the required feature
+`obligation_verdicts/v1`. The roles the
+runtime enforces are therefore literally in the hashed IR, so `ir_sha256`
+identifies them, and a defaulted and a named verdict hash the same. The
+validator rejects IR that declares the feature but is not in normal form
+(`NIR-EC024`: a verdict resolved by default; `NIR-EC025`: `invalidates` omits
+an inferred class). Targets that do not implement the feature reject the
+artifact (`NIR-EC011`); today that is the `web` and `visualizer` targets. The generated Python package checks at load time that its manifest matches
+its hashed IR. This detects mismatches, not coordinated modification of the
+artifact or runtime; contracts constructed directly by a host are trusted.
+
+**Unmediated commit effect (`NIR-EC028`).** A protected commit `a`
+(`@commit(...)`) is *mediated* when its effect is `exec:
+fs.publish_snapshot(path: ..., subject: c)` with `c` in its commit classes:
+the runtime publishes exactly the evidence-named snapshot, and no stage code
+runs. Otherwise, if `a` reaches a subject-writing capability (exactly the
+set and `before`-policy closure used by inferred invalidation above), its body can write bytes
+that nothing binds to the verified snapshot: `exec: os.shell(command: "git
+add -A && git commit")`, a model commit holding `fs.write`, or a commit
+reaching `os.shell` through a policy. Such a commit is rejected with
+`NIR-EC028`, naming the stage and the capabilities, unless it carries
+`unbound_effect:` listing exactly those capabilities (sorted and unique in
+the IR). The two ways to resolve it are: publish the admitted snapshot with
+`fs.publish_snapshot` and drop the capability, or acknowledge the unbound
+effect. A logical-only commit that reaches no subject-writing capability
+(for example a model stage with no `requires:`) stays legal and needs no
+acknowledgement. `unbound_effect:` on a non-commit stage, on a mediated
+commit, or listing a capability the stage cannot reach is also `NIR-EC028`.
+
+The rule inspects only the stage annotated `@commit`. The same effect in an
+ordinary stage that precedes a logical-only commit (with `preserves:`, so
+inference does not reject it), at an exit without `@commit`, or inside a
+verifier's command is accepted without acknowledgement; for those stages only
+invalidation inference and its assumptions apply. A commit whose effect goes
+through a capability the catalog classifies as non-writing (`fs.read`,
+`user.*`, `browser.storage.*`) is likewise accepted without acknowledgement,
+and its effect is not bound to the snapshot. A mediated commit that admits
+several classes and publishes one of them is mediated; nothing of the other
+classes is published.
+
+`preserves:` does not satisfy this rule. `preserves: c` on a commit is a
+claim about which classes the stage leaves unchanged (an invalidation
+opt-out); it says nothing about whether the bytes the commit writes are the
+verified ones, so a commit that preserves its class but shells out is still
+unmediated and still needs `unbound_effect:` or `fs.publish_snapshot`.
+
+`Node.unbound_effect` is part of the canonical IR and of `ir_sha256`, and it
+is emitted only when non-empty, so no artifact that does not use it changes.
+`nemo check` and `nemo compile` print `note[NIR-EC029]` for every
+acknowledged commit; notes are printed by the `nemo` CLI only, and the wasm
+library API reports errors only. The Python target accepts it (the runtime
+already runs a non-publishing commit body after admission; the
+acknowledgement adds no runtime enforcement, is recorded in the hashed
+`workflow.json`, and the runtime does not re-check `NIR-EC028`); the `web`
+and `visualizer` targets reject an artifact that carries it (`NIR-EC011`).
+
+### 12.2 Subject providers
+
+`source_tree` (required) selects a deterministic manifest of relative files
+under a logical root resolved by trusted host configuration. `file` (optional,
+not yet exercised) selects exactly one path. Fields are named and
+comma-separated:
+
+| Field | `source_tree` | `file` | Default |
+| --- | --- | --- | --- |
+| `root` | required | required | — |
+| `path` | — | required | — |
+| `include` | required, non-empty | — | — |
+| `exclude` | optional | — | `[]` |
+| `symlinks` | optional | optional | `reject` |
+| `modes` | optional | optional | `exclude` |
+| `canonicalizer` | optional | optional | `nm1` |
+
+Authors must not write `include` or `exclude` for `file`: it selects exactly
+one path, and lowering synthesizes the IR `include` set as that single path,
+which is the shape IR validation requires. The `file` provider is not yet
+implemented by any runtime, so targets that do not support it reject the
+artifact rather than silently downgrading.
+
+`nm1` is the only canonicalizer in this version. Its patterns are single-line
+UTF-8 with `/` separators: `*` matches within one path segment, `**` matches
+whole segments, exclusion wins over inclusion, and undefined metacharacters
+(`?`, `[`, `]`, `{`, `}`, `\`) are rejected. Selected paths are byte-exact
+relative UTF-8 with no `..` or leading `/`; symlinks are rejected, and
+`modes: include` adds an executable/data classification. `follow_internal`
+parses but is rejected because `nm1` does not implement it. The compiler
+validates and lowers the provider definition and implements the `nm1`
+manifest and subject-version digest (`nemoir-ir::nm1`). The generated Python
+runtime enforces `source_tree` snapshots, verifier evidence, both supported
+commit bindings (`snapshot_handle` and the weaker `live_admission`), and
+atomic `fs.publish_snapshot` publication.
+
+### 12.3 Lowering rules
+
+| Source construct | IR result |
+| --- | --- |
+| `contract { ... }` | `subject_providers[]` (sorted), `required_features = ["obligation_freshness/v1", "obligation_verdicts/v1", "version_bound_subjects/v1"]`, `ir_version = "0.2"` |
+| roles but no `contract` block | `required_features = ["obligation_freshness/v1", "obligation_verdicts/v1"]`; `commit_binding` stays `null` |
+| any contract-bearing IR (normal form) | `obligation_verdicts/v1` added to `required_features`; `Node.invalidates` = effective set; `Node.verdict` = resolved verdict |
+| no contract and no roles | legacy `0.1` IR, unchanged |
+| `invalidates: a, b` | `Node.invalidates`: authored classes in author order, then inferred classes sorted (normal form, Section 12.1) |
+| `preserves: a, b` | `Node.preserves`, sorted and unique; omitted from self-describing output when empty |
+| `verdict: f` | `Node.verdict = "f"`; when omitted, normal form writes the default (the unique required `bool` output) |
+| `@verifier(c)` | `Node.verifier_for = "c"`; removed from `Node.annotations` |
+| `@commit(a, b)` | `Node.commit_requires` in author order; removed from `Node.annotations` |
+| `binding: X` | `Node.commit_binding = X` |
+| `unbound_effect: a, b` | `Node.unbound_effect`, sorted and unique; omitted from self-describing output when empty |
+| commit without `binding:` under `version_bound_subjects/v1` | `Node.commit_binding = "snapshot_handle"` |
+| `exec: fs.publish_snapshot(path: "S", subject: c)` | `Node.execution = { kind: "publish_snapshot", path, subject: c }` |
+| `before <cap> requires user.confirm` under `version_bound_subjects/v1` | `Policy.confirmation = { binding: "exact_descriptor", profile_ids }` plus every catalog `effect_profiles[]` entry of the trigger capability |
+
+`fs.publish_snapshot` is a mediator operation, not a stage capability: it is
+recorded in the workflow-level `capabilities` list for target-preservation
+checks, but it must not appear in any stage's `requires:` and is only valid on
+a `@commit` stage. The publication stage must not declare `output:` writes:
+the mediator materializes the admitted snapshot and produces no stage output,
+so a declared write is rejected with `NIR-EC019` before it could publish and
+then fail output validation. The capability list keeps first-seen order for stage and
+policy capabilities; mediator operations are recorded afterwards. The current
+effect-profile catalog contains two entries, one per canonical mediated
+operation of the `fs.write` capability: `fs.write/exact_descriptor`
+(`tool_id: write_file`, protected parameters `path` and `content`) and
+`fs.write/edit/exact_descriptor` (`tool_id: edit_file`, protected parameters
+`path`, `content`, `new_content`, and `replace_all`); both use canonicalizer
+`ew1`. A confirmation policy declares the closed `profile_ids` set of its
+trigger capability, and a mediated dispatch resolves to exactly one profile by
+matching the dispatching tool's identity and declared parameter set; anything
+unmatched or carrying an uncovered parameter is denied at run time
+(`NIR-EC015`). Under `version_bound_subjects/v1`, a
+`before ... requires user.confirm` policy for any capability without a catalog
+profile is rejected (`NIR-EC018`) because it cannot be descriptor-bound.
+
+### 12.4 Obligation analysis
+
+Contract-bearing IR is analyzed statically at compile time. The compiler first
+runs a structural must-analysis. For every verification class it computes an
+abstract freshness state:
+
+- `none`: at least one incoming path has not run the verifier and no incoming
+  path is known stale;
+- `dirty`: at least one incoming path invalidated the class after its last
+  verifier; and
+- `verified`: every incoming path ran the verifier after its last
+  invalidation.
+
+The lattice order is `dirty ⊑ none ⊑ verified` and merges take the
+conservative minimum. The virtual entry edge supplies `none`; every other
+reachable stage starts at the top value and transfers by applying
+`invalidates:` first and the `@verifier(c)` stage second. Legacy and role-free
+workflows are unaffected.
+
+For every incoming edge to a `@commit` stage the structural analysis checks the
+predecessor's post-state for each required class, then the effective
+first-match predicate `g_i ∧ ∧_{j<i} ¬g_j`:
+
+- `NIR-EC004`: the commit edge is structurally reachable with state `none`;
+- `NIR-EC005`: the commit edge is structurally reachable with state `dirty`;
+- `NIR-EC006`: the predicate consumes non-evidence (a workflow input, a bound
+  policy value, a non-verifier output, or valid evidence for a class the
+  commit does not require); and
+- `NIR-EC007`: the predicate omits evidence for a required class.
+
+Evidence is exactly a declared output of the class's unique verifier.
+`NIR-EC006` and `NIR-EC007` remain syntactic checks over the original effective
+predicate, including references in earlier-priority guards. An infeasible or
+shadowed transition does not exempt those references from the evidence rules.
+
+If the structural pass reports `NIR-EC004` or `NIR-EC005`, the shared validator
+attempts a bounded finite refinement. A configuration contains the stage on
+entry, freshness for each class, and the latest values of guard-referenced
+Boolean outputs. Initially freshness is `none` and outputs are unavailable.
+Each successful stage visit invalidates before verifying and replaces its own
+tracked outputs with every possible Boolean assignment. Other stages' outputs
+persist. Guards execute in ascending transition priority with Boolean short
+circuiting; only the first matching transition is taken. Ordinary exits and
+no-match errors terminate a path.
+
+Protected commits are checked on entry, before runtime admission or any commit
+body effects. Refinement removes all structural `NIR-EC004`/`NIR-EC005`
+diagnostics only after complete fixed-point exploration proves every required
+class fresh at every reachable commit. A non-fresh arrival, unsupported
+behavior, or exhausted resource budget retains all original diagnostics.
+`NIR-EC006`/`NIR-EC007` remain mandatory. A bounded number of loop iterations
+does not establish safety; cycles are explored to a fixed point.
+
+The initial refinement subset supports `always` and `if` guards, required
+Boolean node-output references, Boolean literals, `not`/`and`/`or`, and
+constant ordering comparisons over integer-valued numeric literals with
+absolute value at most 2^53, including integral representations such as `1.0`.
+The lowered unary-minus form `0 - nonnegative_literal` is also
+supported within that range. Other arithmetic, numeric output reasoning,
+methods, input/bound references, optional guard-referenced outputs, and
+`eq`/`has_value`/`missing` guards are unsupported. Data not consulted by
+transition guards need not be enumerated. An evaluated unavailable output
+causes conservative fallback, including under negation; an operand skipped
+by short circuiting is not an evaluated read.
+
+Default limits bound the additional refinement work:
+
+| Resource | Limit |
+| --- | ---: |
+| Verification classes | 32 |
+| Tracked Boolean fields | 32 |
+| Stored configurations | 20,000 |
+| Assignment/transition work units | 200,000 |
+| Expression visits | 1,000,000 |
+| Qualification IR/AST visits | 50,000 |
+| Expression depth | 128 |
+
+Assignment/transition work charges all possible Boolean output assignments
+before enumeration, plus each candidate guard evaluation. An early stop may
+therefore leave charged assignments unevaluated. Expression visits count
+evaluated AST nodes.
+Qualification counts inspected stage, class, output, transition, and expression
+entries. Counts are checked before potentially excessive assignment enumeration. These
+limits sacrifice precision rather than freshness: exceeding a limit preserves
+the structural rejection. They bound the refinement procedure, not the whole
+compiler's wall-clock duration. The structural pass keeps its existing
+complexity; the refinement's possible state space is exponential in the
+numbers of classes and tracked fields.
+
+The relation is exact for its nondeterministic declared-output abstraction.
+Every successful concrete stage result is represented, but the analysis does
+not infer tool/model behavior or correlations within their outputs. Fresh
+evidence can contain a false verdict. Acceptance does not prove termination,
+positive application results, or successful publication.
+
+Both `nemo check` and `nemo compile` use the same obligation decision.
+
+A retained freshness diagnostic names the class, commit edge, abstract state,
+and shortest structural entry-to-commit path; stale evidence also names the
+last invalidator and expected verifier. That path remains structural even
+after refinement is inconclusive and need not be a feasible execution. For
+example, a stale-evidence diagnostic can read:
+
+```text
+error[NIR-EC005]: commit 'Accept' is reachable with stale evidence for class 'candidate'
+  commit edge: Revise -> Accept (priority 0)
+  state: dirty
+  path: ApplyPatch -> Evaluate -> Revise -> Accept
+  last invalidator: Revise
+  expected verifier: Evaluate
+```
+
+Both proof procedures run on the *effective* invalidation sets (Section
+12.1). A stage that holds `fs.write`, `os.shell`, `http.fetch`, or a
+`browser.js.*` capability and omits `invalidates:` is no longer silently
+accepted when it runs between a verifier and a commit: it is inferred to
+invalidate every class it does not `preserves`, and the late write is
+reported as `NIR-EC005` naming it as the last invalidator. What remains
+assumed is narrower: an explicit `preserves:` is trusted in freshness-only
+artifacts and checked only at the stage's entry and exit in version-bound
+ones; a verifier is
+assumed not to change its own class's subject; and a change made by something
+the catalog classifies as non-writing, or outside the workflow entirely, is
+invisible to the analysis.
+Runtime evidence binding (snapshot identity, or live equality under
+`live_admission`) remains the defense against those.
+
+**Designated-verdict rule.** For every protected commit `a`, every incoming
+edge `e` of `a`, and every class `c ∈ commit_requires(a)`, the compiler
+requires: in every explored configuration that enters `a` along `e` with
+`c` fresh (`verified`), the current value of `v(c)`, the designated verdict
+of `c`'s verifier, is `true`. This is a semantic check over the same
+configuration exploration as refinement, in a second mode, and it runs
+whenever the IR has a protected commit (not only when the structural pass
+fails):
+
+- the tracked Boolean fields are the designated verdict fields first, then
+  every other required Boolean output referenced by a guard, up to the
+  tracked-field limit;
+- every other guard atom (non-Boolean outputs, inputs, numeric comparisons
+  over outputs, methods, `has_value`/`missing`/`eq`, and Boolean outputs
+  beyond the field limit) evaluates to Kleene `unknown`;
+- an `unknown` guard may be taken *or* fall through, which preserves
+  first-match priority over the abstraction; a path that does either is
+  marked approximate;
+- arrivals where `c` is not fresh are left to `NIR-EC004`/`NIR-EC005`.
+
+Outcomes: a reachable fresh arrival with `v(c) = false` on a non-approximate
+path is `NIR-EC022` (definite; the diagnostic gives the shortest witness path
+and the Boolean assignment). The same arrival on an approximate path, an
+exhausted budget, or a class with no designated verdict is `NIR-EC023` (a
+conservative rejection, never acceptance). For example, a verdict diagnostic can read:
+
+```text
+error[NIR-EC022]: commit 'Accept' can be entered with a non-passing verdict for class 'candidate'
+  commit edge: Evaluate -> Accept (priority 0)
+  required: Evaluate.passed = true at commit entry
+  path: Edit -> Evaluate -> Accept
+  witness: Evaluate.passed = false
+```
+
+`NIR-EC006`/`NIR-EC007` are unchanged and still apply. A tautology such as
+`Evaluate.passed or not Evaluate.passed` satisfies `NIR-EC007` but not the
+verdict rule. Fresh evidence with a true verdict still does not prove that the
+verifier checks the right property; the verifier is trusted.
+
+### 12.5 Diagnostics
+
+The implemented contract diagnostics are `NIR-EC001`-`NIR-EC003` (class,
+verifier, and commit roles), `NIR-EC004`-`NIR-EC007` (whole-workflow freshness
+and commit obligations), `NIR-EC008`-`NIR-EC011` (target preservation,
+provider, and binding shape), and `NIR-EC017`-`NIR-EC019` (provider linkage,
+confirmation profile, and publication shape). The reserved identifiers listed
+at the end of Section 10 are not emitted yet.
+
+The designated-verdict and inferred-invalidation rules add:
+
+| Code | Level | Meaning |
+| --- | --- | --- |
+| `NIR-EC022` | error | A commit edge can be entered with fresh evidence and a designated verdict that is `false`; definite witness path and assignment. |
+| `NIR-EC023` | error | Conservative rejection: the verdict obligation could not be proven (untracked guard atoms or tracked-field limit on the violating path, exhausted budget, or no designated verdict). |
+| `NIR-EC024` | error | Designated-verdict shape: several candidates and no `verdict:`, no required `bool` output, named field unknown or not a required `bool`, or `verdict:` on a non-verifier; also a verdict left to the default in IR that declares `obligation_verdicts/v1`. |
+| `NIR-EC025` | error | `preserves:` shape: undeclared class, class also listed in `invalidates:`, stage reaches no subject-writing capability, a verifier preserving its own class, or role fields on legacy IR; also `invalidates` omitting an inferred class in IR that declares `obligation_verdicts/v1`. |
+| `NIR-EC026` | note | A stage's (or verifier's) inferred invalidations and the capabilities responsible, including capabilities reached through a `before` policy. Printed by `check` and `compile`; not an error. |
+| `NIR-EC027` | runtime denial | Admission found current evidence whose designated verdict is not literally `True`. |
+| `NIR-EC028` | error | Unmediated commit effect: a protected commit reaches a subject-writing capability (same set and policy closure as inference) and neither publishes its admitted snapshot with `fs.publish_snapshot` nor lists exactly those capabilities in `unbound_effect:`; also `unbound_effect:` on a non-commit stage, on a mediated commit, naming an unreached capability, unsorted in IR, or on legacy IR. `preserves:` does not satisfy it. |
+| `NIR-EC029` | note | A commit acknowledges an unbound effect (`unbound_effect:`): the bytes it commits are not bound to the verified snapshot. Printed by `check` and `compile`; not an error. |
+| `NIR-EC030` | runtime stop | A stage asserting `preserves: c` changed `c`'s live subject between stage entry and exit (or the subject could not be digested). The runtime clears `c`'s evidence, records an `invalidation`, and stops the run before any outgoing edge. Version-bound artifacts only. |
+| `NIR-EC031` | note | How each `preserves:` is enforced: "checked at run time" in a version-bound artifact, "trusted, not checked" in a freshness-only one. Printed by `check` and `compile`; not an error. |
+
+`NIR-EC024` and `NIR-EC025` are shape errors, but they leave the graph,
+references and class set well formed, so they do not stop obligation
+analysis: a workflow with an ambiguous verdict reports `NIR-EC024` together
+with any stale-evidence errors (`NIR-EC004`/`NIR-EC005`) and their witness
+paths. The same holds for the `NIR-EC002` author-fixed verifier rule and for
+`NIR-EC028`. Other
+shape errors still stop validation before obligation analysis.
+
+## 13. Public example workflows
 
 For worked examples of the current semantics, prefer these public files:
 
 - Basic linear workflow: [`../examples/hello-workflow/hello.nemo`](../examples/hello-workflow/hello.nemo)
 - Policy-gated file edit: [`../examples/policy-gated-edit/policy-gated-edit.nemo`](../examples/policy-gated-edit/policy-gated-edit.nemo)
 - Hint tutor with optional clarification path: [`../examples/web-hint-tutor/hint-tutor.nemo`](../examples/web-hint-tutor/hint-tutor.nemo)
-- Hint-tutor golden source and IR pair: [`../examples/reference-fixtures/hint_tutor.nemo`](../examples/reference-fixtures/hint_tutor.nemo) and [`../examples/reference-fixtures/hint_tutor-ir.yml`](../examples/reference-fixtures/hint_tutor-ir.yml)
-- Full fixture with inferred loops and optional-skip: [`../examples/reference-fixtures/coding-agent.nemo`](../examples/reference-fixtures/coding-agent.nemo)
-- Lowered IR for the full fixture: [`../examples/reference-fixtures/coding-agent-ir.yml`](../examples/reference-fixtures/coding-agent-ir.yml)
-- Numeric transition guards: [`../examples/reference-fixtures/judge_candidate.nemo`](../examples/reference-fixtures/judge_candidate.nemo)
-- Lowered IR for numeric transitions: [`../examples/reference-fixtures/judge_candidate-ir.yml`](../examples/reference-fixtures/judge_candidate-ir.yml)
-- Policy-expression coverage: [`../examples/reference-fixtures/policy_command_allowlist.nemo`](../examples/reference-fixtures/policy_command_allowlist.nemo)
 
 ## Appendix A. Complete normative EBNF grammar
 
 <!-- complete-normative-ebnf:start -->
-<!-- grammar-pest-sha256: 2f55f4f9bb4a392fa8ec23f8970f88a13e0f14e6ab7fbc2e2951c17585dae03c -->
+<!-- grammar-pest-sha256: ec8711699aa8b9a5542983fdf7dee5b25b874b29f761f9b41561bd2f6f3962f8 -->
 
-The following grammar is a readable EBNF rendering of the released public DSL
+The following grammar is a readable EBNF rendering of the current public DSL
 surface. Whitespace and `//` line comments may appear between tokens unless a
 rule says otherwise.
 
@@ -696,14 +1253,32 @@ rule says otherwise.
 workflow            = "workflow", ident, "{",
                       [ input_block ],
                       [ policy_block ],
+                      [ contract_block ],
                       { stage },
                       "}" ;
+
+contract_block      = "contract", "{", { subject_decl }, "}" ;
+subject_decl        = "subject", ident, "=", provider_expr ;
+provider_expr       = provider_kind, "(", provider_field,
+                      { ",", provider_field }, ")" ;
+provider_kind       = "source_tree" | "file" ;
+provider_field      = provider_field_name, ":", provider_field_value ;
+provider_field_name = "root" | "path" | "include" | "exclude"
+                    | "symlinks" | "modes" | "canonicalizer" ;
+provider_field_value = string_list
+                     | single_line_string
+                     | provider_enum
+                     | ident ;
+string_list         = "[", single_line_string,
+                      { ",", single_line_string }, "]" ;
+provider_enum       = "reject" | "follow_internal" | "include" | "exclude" ;
 
 comment             = "//", { not_newline }, ( newline | end_of_file ) ;
 
 ident               = ascii_alpha, { ascii_alnum | "_" } ;
 dotted_ident        = ident, { ".", ident } ;
-annotation          = "@", ident ;
+annotation          = "@", ident,
+                      [ "(", ident, { ",", ident }, ")" ] ;
 
 type_ref            = type_base, [ array_marker ], [ optional_marker ] ;
 type_base           = ident ;
@@ -751,7 +1326,7 @@ policy_arg_list     = policy_value, { ",", policy_value } ;
 policy_array        = "[", policy_value, { ",", policy_value }, "]" ;
 policy_value        = number_literal | single_line_string | ident ;
 
-stage               = "stage", [ annotation ], ident, "{",
+stage               = "stage", { annotation }, ident, "{",
                       { stage_body_item },
                       "}" ;
 
@@ -760,7 +1335,19 @@ stage_body_item     = transition_block
                     | stage_input
                     | output_block
                     | requires_block
-                    | exec_decl ;
+                    | exec_decl
+                    | invalidates_decl
+                    | preserves_decl
+                    | verdict_decl
+                    | binding_decl
+                    | unbound_effect_decl ;
+
+invalidates_decl    = "invalidates", ":", ident, { ",", ident } ;
+preserves_decl      = "preserves", ":", ident, { ",", ident } ;
+verdict_decl        = "verdict", ":", ident ;
+unbound_effect_decl = "unbound_effect", ":", dotted_ident, { ",", dotted_ident } ;
+binding_decl        = "binding", ":", binding_value ;
+binding_value       = "snapshot_handle" | "live_admission" ;
 
 transition_block    = transition_decl, [ "," ],
                       { transition_decl, [ "," ] } ;
@@ -821,8 +1408,10 @@ Lexical notes:
   plus the escape `\"`.
 - `multiline_char` means any character sequence other than the closing `"""`.
 - `json_plain_char` means any character except `"` and bare `\\`.
-- The grammar accepts any annotation spelling of the form `@ident`; semantic
-  validation currently recognizes only `@entry` and `@exit`.
+- Supported annotations are `@entry`, `@exit`, `@verifier(class)`, and
+  `@commit(class, ...)`; any other annotation spelling is rejected.
+- `provider_field` requires at least one field, and `string_list` contains one
+  or more elements.
 - `policy_array` contains one or more elements.
 - `cap_call` requires at least one bound parameter name.
 - `compare_expr` supports at most one comparison operator per expression level;

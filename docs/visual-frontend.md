@@ -12,15 +12,15 @@ visual semantic document (JSON, schema v0.1)
         │  deserialize + visual validation
         ▼
 Rust visual frontend ──► WorkflowIr ──► shared IR validation ──► backends
-        (nemoir-visual-fe)                              ├─ none / visualizer
+        (visual frontend)                              ├─ none / visualizer
                                                         ├─ python
                                                         └─ web
 ```
 
 ## What this frontend is and is not
 
-- **Direct lowering.** `nemoir_visual_fe::lower(document, filename)` validates
-  the document and lowers it straight into the shared `WorkflowIr`
+- **Direct lowering.** The frontend validates the document and lowers it
+  straight into the shared workflow IR
   (`source.frontend == "nemo_visual"`). `filename` is display metadata only and
   is never treated as a host path.
 - **No DSL round-trip.** The visual frontend has no dependency on the text DSL
@@ -42,7 +42,7 @@ Rust visual frontend ──► WorkflowIr ──► shared IR validation ──�
 
 The document is the `VisualWorkflowDocument` type. The exhaustive, exact
 field-by-field contract ships as `api.d.ts` with the
-[`@nemoir/compiler-wasm`](https://www.npmjs.com/package/@nemoir/compiler-wasm)
+`@nemoir/compiler-wasm`
 package. This section summarizes the semantic rules. Where this page and the
 packaged declaration differ, the declaration is the type authority.
 
@@ -173,20 +173,18 @@ non-empty), `kind`, `trigger`, `requires`, and `condition`.
 
 Lowering runs two layers.
 
-1. **Visual frontend validation** (`nemoir_visual_fe::check`): deserialization
+1. **Visual frontend validation**: deserialization
    shape (unknown fields rejected), schema version, identifier and name
    validity/uniqueness, entry/exit shape, exit-state edge rules, capability and
    parameter checks against the closed catalogue, reference resolution, type
    and literal checks, control-order/relationship checks, guard and expression
    operator checks, and policy shape checks.
-2. **Shared IR validation** (`nemoir_ir::validate`): the same validator used by
+2. **Shared IR validation**: the same validator used by
    the DSL runs over the lowered `WorkflowIr` — graph reachability,
    optional-guard safety, transition targets, and the other IR-level rules
    listed in the [DSL and IR reference](dsl-and-ir.md).
 
-`check(document)` runs only layer 1. `lower(document, filename)` runs layer 1
-and then lowers. The WASM pipeline runs both and maps layer-2 errors back to
-visual locations.
+The WASM pipeline runs both layers and maps IR errors back to visual locations.
 
 ## Diagnostics
 

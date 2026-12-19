@@ -88,4 +88,4 @@ Use capabilities and policies to describe what a workflow may do, not to hide ru
 - Start from a public example and change one feature at a time.
 - Keep stage inputs and outputs explicitly typed.
 - Prefer clear stage boundaries over large prompts with implicit state.
-- Run `nemo check` often while editing, then `nemo compile` for full IR and target validation.
+- Run `nemo check` often while editing; it already covers lowering and central IR validation. Use `nemo compile` when you need target-specific checks and artifacts.

@@ -1,11 +1,16 @@
 # CLI reference
 
-The compiler CLI exposes two public commands:
+The compiler CLI exposes three commands:
 
-- `nemo check` for frontend validation
-- `nemo compile` for lowering, IR validation, and target generation
+- `nemo build-info` for executable build identity
+- `nemo check` for frontend and IR validation
+- `nemo compile` for validation and target generation
 
 Use `nemo --help` for the top-level help text and `nemo compile --help` for flag details.
+
+## `nemo build-info`
+
+`nemo build-info` reports the embedded version, revision, dirty state, target, build profile, Rust compiler, and executable path. Use `--json` for machine-readable output. This self-reported identity helps diagnose stale builds; it is not cryptographic attestation.
 
 ## `nemo check`
 
@@ -18,12 +23,20 @@ nemo check <file>
 What it does:
 
 1. parses the `.nemo` source;
-2. resolves references; and
-3. runs DSL validation.
+2. resolves references;
+3. runs DSL validation;
+4. lowers the workflow to Agent Workflow IR; and
+5. runs central IR validation, including the execution-contract obligation
+   analysis (`NIR-EC004`-`NIR-EC007`).
 
 On success it prints `OK: <file>`.
 
-`nemo check` does not lower to IR, does not run IR validation, and does not generate any target artifact.
+`nemo check` and `nemo compile` share the same frontend and central IR
+validation pipeline, so they agree on the validation decision and on the same
+structural counterexample before any target-specific check. `nemo compile` can
+still reject an artifact that passes `nemo check` when the requested target
+cannot preserve it (for example `NIR-EC011`). `nemo check` never generates a
+target artifact.
 
 Example:
 
@@ -59,7 +72,8 @@ Supported targets:
 
 ### Output rules
 
-- `--dump-ir` writes YAML IR to stdout before target generation.
+- `--dump-ir` writes YAML IR to stdout before target generation. A workflow
+  that fails IR validation or obligation analysis emits no IR and no artifact.
 - `--target none` generates no artifact. Without `--dump-ir`, the CLI reports that IR validation succeeded.
 - `--target visualizer` writes to `--output` when provided; otherwise it writes `<input-stem>.html` in the current working directory.
 - `--target python` and `--target web` write into `--output` when provided; otherwise they use the input file's parent directory. Each target creates its generated package directory inside that output directory.
@@ -73,6 +87,28 @@ For local integration work, `nemo compile --target web` also accepts:
 - `--web-ui-dependency <spec>`
 
 These flags override the dependency strings written into the generated `package.json`.
+
+## Execution-contract diagnostics
+
+When a contract-bearing workflow fails the static freshness and commit checks,
+both commands render the structured obligation diagnostic: the stable code, the
+verification class, the commit edge, the abstract state, the shortest
+state-witnessing structural path, and (when known) the last invalidator and the
+expected verifier. For example:
+
+```text
+$ nemo check workflow.nemo
+error[NIR-EC005]: commit 'Accept' is reachable with stale evidence for class 'candidate'
+  commit edge: Revise -> Accept (priority 0)
+  state: dirty
+  path: ApplyPatch -> Evaluate -> Revise -> Accept
+  last invalidator: Revise
+  expected verifier: Evaluate
+error: IR validation failed with 1 error
+```
+
+`nemo compile` on the same file reports the same block and writes no artifact.
+See [DSL and IR](dsl-and-ir.md) Section 12.4 for the analysis semantics.
 
 ## Common commands
 

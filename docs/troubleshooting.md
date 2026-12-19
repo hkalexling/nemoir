@@ -2,13 +2,13 @@
 
 Use the public examples in [`../examples/`](../examples/) and the command split in [CLI reference](cli.md) to isolate where a problem starts:
 
-- `nemo check` stops after parse, resolve, and DSL validation.
-- `nemo compile` additionally lowers to IR, runs IR validation, and then runs target-specific checks.
+- `nemo check` runs the full validation pipeline: parse, resolve, DSL validation, lowering, and central IR validation.
+- `nemo compile` runs the same pipeline and then adds target-specific checks and artifact generation.
 - `nemo compile --dump-ir --target none` is the quickest way to inspect lowered IR without generating an artifact.
 
 ## Compiler and DSL diagnostics
 
-If `nemo check` fails, the problem is in the source workflow or the DSL frontend.
+If `nemo check` fails, the problem is in the source workflow, the DSL frontend, or central IR validation (including execution-contract obligations).
 
 Common patterns:
 
@@ -20,7 +20,7 @@ Common patterns:
 | missing or unknown `exec:` arg | the deterministic stage does not match the capability signature | Recheck the capability declaration and compare with the public examples. |
 | unreachable stage, ambiguous backward reference, or transition error | inferred control flow is not valid | Make transitions explicit or simplify the stage graph; [`../examples/web-hint-tutor/`](../examples/web-hint-tutor/) is the best public branching example. |
 
-If `nemo check` passes but `nemo compile` fails before target generation, the lowered IR or a backend-neutral rule is the likely issue.
+If `nemo check` passes but `nemo compile` fails, the problem is target-specific: a backend compatibility rule or an artifact-generation constraint. The shared frontend and IR validation already succeeded.
 
 Useful references:
 
@@ -57,7 +57,7 @@ Common patterns:
 
 ## Browser compiler questions
 
-For the browser editor application and the published WASM package, start with:
+For the browser editor application and the WASM package, start with:
 
 - [Browser compiler](browser-compiler.md)
 - [WASM compiler package](wasm-package.md)

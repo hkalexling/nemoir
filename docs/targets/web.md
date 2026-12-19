@@ -57,8 +57,8 @@ At a high level:
 
 Generated `package.json` files depend on:
 
-- `@nemoir/web-runtime`: `^0.6.0`
-- `@nemoir/web-ui`: `^0.3.0`
+- [`@nemoir/web-runtime`](https://github.com/hkalexling/nemoir-web-runtime): `^0.6.0`
+- [`@nemoir/web-ui`](https://github.com/hkalexling/nemoir-web-ui): `^0.3.0`
 
 During integrated development you can override either dependency string at compile time:
 

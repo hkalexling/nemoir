@@ -8,7 +8,7 @@ This guide assumes the `nemo` binary is already installed and available on your 
 nemo check examples/hello-workflow/hello.nemo
 ```
 
-`nemo check` runs frontend validation only: parse, resolve, and DSL validation.
+`nemo check` runs the full validation pipeline: parse, resolve, DSL validation, lowering, and central IR validation, including the execution-contract obligation analysis.
 
 ## Lower to IR and generate an artifact
 
