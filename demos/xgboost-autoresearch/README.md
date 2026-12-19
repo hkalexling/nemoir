@@ -23,12 +23,17 @@ no ecological or medical claim.
 
 ## Setup
 
+Use compiler 0.1.11 and `nemoir-runtime>=0.17.0`. Confirm that the
+matching runtime is available before installing the requirements. The
+notebook and recorded dependency locks describe a previous run.
+
+
 Use a Python 3.11 or 3.12 environment (the host's Python 3.14 may not have
 compatible ML wheels):
 
 ```bash
 git clone https://github.com/hkalexling/nemoir.git
-cd nemoir/public/demos/xgboost-autoresearch
+cd nemoir/demos/xgboost-autoresearch
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
@@ -52,7 +57,6 @@ committed:
 ```bash
 nemo check autoresearch.nemo
 nemo compile autoresearch.nemo --target python -o . --dump-ir
-# or: cargo run -p nemoir-cli --manifest-path ../../../compiler/Cargo.toml -- check autoresearch.nemo
 ```
 
 Set `NEMOIR_MODEL` and `NEMOIR_API_KEY` in `.env` (copy `.env.example`), then
@@ -139,6 +143,3 @@ pytest -m "not slow"  # synthetic harness, no Covertype download
 
 The demo tests use synthetic data, a fake model, and a fake deterministic
 harness; they do not download Covertype or contact an LLM provider.
-
-The recorded dependency lock describes an earlier run; regenerate it for the
-current runtime requirement before using it for a new run.

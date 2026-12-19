@@ -17,16 +17,20 @@ NemoIR policies gate model-visible tool calls. Candidate training runs under `ha
 
 ## Setup
 
+Use compiler 0.1.11 and `nemoir-runtime>=0.17.0`. Confirm that the
+matching runtime is available before installing the requirements. The
+notebook and recorded dependency locks describe a previous run.
+
+
 Python 3.11+ plus a modest HF stack. On a fresh checkout:
 
 ```bash
 git clone https://github.com/hkalexling/nemoir.git
-cd nemoir/public/demos/slm-autoresearch
+cd nemoir/demos/slm-autoresearch
 
 python -m venv .venv
-.venv/bin/pip install -e .            # installs nemoir-runtime + demo package
+.venv/bin/pip install -r requirements.txt
 .venv/bin/pip install bitsandbytes    # Colab parity; optional for CPU-only eval
-# or: .venv/bin/pip install -r requirements.txt  # if present
 ```
 
 `harness/benchmarks.yml` pins the public profile: **GLUE/MNLI** `nyu-mll/glue` `mnli` — `train` (4000 reserve, `TRAIN_EXAMPLES=500` default) and `validation_matched` (2000 eval, `EVAL_EXAMPLES=2000`).
@@ -36,10 +40,9 @@ Compile the workflow (generated files are intentionally not committed):
 ```bash
 nemo check autoresearch.nemo
 nemo compile autoresearch.nemo --target python -o . --dump-ir
-# or: cargo run -p nemoir-cli --manifest-path ../../..//compiler/Cargo.toml -- check autoresearch.nemo
 ```
 
-Set `NEMOIR_MODEL` and `NEMOIR_API_KEY` in `.env` (copy `.env.example`) or in the environment — any LiteLLM-compatible provider works (`openai/gpt-4o-mini`, `deepseek/deepseek-chat`, `anthropic/claude-3-5-sonnet`, or an OpenAI-compatible base URL via `NEMOIR_API_BASE`), just like `xgboost-autoresearch` and `cvxpygen-autoresearch`. Then start a bounded run:
+Set `NEMOIR_MODEL` and `NEMOIR_API_KEY` in `.env` (copy `.env.example`) or in the environment — any LiteLLM-compatible provider works (`openai/gpt-4o-mini`, `deepseek/deepseek-chat`, `anthropic/claude-3-5-sonnet`, or an OpenAI-compatible base URL via `NEMOIR_API_BASE`). Then start a bounded run:
 
 ```bash
 cp .env.example .env  # then edit NEMOIR_MODEL / NEMOIR_API_KEY
@@ -74,8 +77,4 @@ For a local re-run that regenerates the log, execute the notebook's final `!pyth
 nemo check autoresearch.nemo
 nemo compile autoresearch.nemo --target python -o /tmp/slm-pkg
 python -m py_compile harness/*.py candidate.py
-# tests are in the private meta repo; public demo ships the viewer notebook as its test
 ```
-
-The recorded dependency lock describes an earlier run; regenerate it for the
-current runtime requirement before using it for a new run.

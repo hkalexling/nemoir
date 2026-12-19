@@ -1,7 +1,7 @@
 # NemoIR
 
 NemoIR is a **research compiler toolchain for structured agent workflows**.
-It compiles the workflow—not the model—into a validated Agent Workflow IR that
+It compiles a workflow into a validated Agent Workflow IR that
 can be inspected and lowered to multiple runtime targets.
 
 > **Research-pilot status.** NemoIR is intended for experimentation,
@@ -20,6 +20,22 @@ visual document ──► visual frontend ──────┘                 
 The `nemo` CLI accepts `.nemo` source. Visual semantic documents are consumed
 by the browser compiler or the `@nemoir/compiler-wasm` API; see the
 [visual frontend guide](docs/visual-frontend.md).
+
+## Compiler and runtime compatibility
+
+These guides describe compiler 0.1.11. Check your CLI with `nemo build-info`
+or inspect `metadata().compilerVersion` in the browser package. Downloads
+may be older than this documentation.
+
+- The [report example](examples/report-review/) uses a DSL execution contract
+  (IR 0.2). Only the Python target can generate a package for it. Use Python
+  3.11+ and `nemoir-runtime>=0.17.0`. The official shell tools require
+  [Linux shell confinement](https://github.com/hkalexling/nemoir-python-runtime#linux-shell-confinement) by default.
+- Ordinary workflows (IR 0.1) also support Web and visualization output,
+  subject to [target compatibility](docs/compatibility.md). Generated Web apps
+  use `@nemoir/web-runtime ^0.6.0` and `@nemoir/web-ui ^0.3.0`.
+- The [browser compiler](docs/browser-compiler.md) analyzes workflows and
+  exports source packages locally. Visual authoring supports ordinary workflows.
 
 ## Getting started
 
@@ -42,18 +58,19 @@ Curated workflow examples live in [`examples/`](examples/):
   `hello.nemo` and the equivalent `hello.visual.json` visual document.
 - [`policy-gated-edit`](examples/policy-gated-edit/) — a Python-targeted
   coding workflow with explicit capability policies.
+- [`report-review`](examples/report-review/) — check report files before committing an immutable snapshot.
 - [`web-hint-tutor`](examples/web-hint-tutor/) — a browser-compatible workflow
   that demonstrates conditional transitions and user elicitation.
 
 ## Demos
 
-Full applications built with NemoIR — see [`demos/`](demos/) for the curated set. Each demo ships a `*.nemo` workflow, its harness/runtime, and a pre-rendered notebook where applicable so you can view a complete run on GitHub without installing anything:
+Full applications built with NemoIR — see [`demos/`](demos/) for the curated set. The Python demos include pre-rendered notebooks. The tutor runs in a browser.
 
-- [`web-interview-tutor`](demos/web-interview-tutor/) — browser-only interview tutor (`web` target, sandboxed evaluator, optional local WebLLM) — **external:** [`hkalexling/nemoir-web-interview-tutor`](https://github.com/hkalexling/nemoir-web-interview-tutor) — **live:** [nemoir-web-interview-tutor.pages.dev](https://nemoir-web-interview-tutor.pages.dev/) ([GitHub Pages fallback](https://hkalexling.github.io/nemoir-web-interview-tutor/))
+- [`web-interview-tutor`](demos/web-interview-tutor/) — browser-only interview tutor (`web` target, sandboxed evaluator, optional local WebLLM) — **live:** [nemoir-web-interview-tutor.pages.dev](https://nemoir-web-interview-tutor.pages.dev/) ([GitHub Pages fallback](https://hkalexling.github.io/nemoir-web-interview-tutor/))
 - [`xgboost-autoresearch`](demos/xgboost-autoresearch/) — bounded Covertype XGBoost search (declarative `candidate.json`, 32-trial trace + 5-figure dashboard in `demo.ipynb`)
 - [`slm-autoresearch`](demos/slm-autoresearch/) — MNLI LoRA post-training loop (`candidate.py` only writable, 25-trial `demo.ipynb`)
 
-`examples/` are single-file toys for learning the DSL; `demos/` are executable research systems with policies and auditable traces.
+Use `examples/` to learn the DSL and `demos/` to explore complete applications.
 
 ## Documentation
 
@@ -73,4 +90,4 @@ Full applications built with NemoIR — see [`demos/`](demos/) for the curated s
 
 ## License
 
-NemoIR is released under the [MIT License](LICENSE).
+The material in this repository is covered by the [MIT License](LICENSE).
