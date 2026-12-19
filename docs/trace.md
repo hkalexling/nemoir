@@ -183,6 +183,12 @@ The viewer still imports them, but labels the result permanently as `legacy · p
 
 A reader with the same format major version tolerates unknown fields and ignores what it does not recognize. Readers reject malformed, truncated, duplicate-entry, and oversized archives, and enforce entry-count, byte, and compression-ratio limits before rendering.
 
+The Python runtime can label shell calls with `metadata.confinement`. Web
+runtime 0.6.1 can verify archives carrying that field. Its publication
+scanner rejects the field, so use the matching Python tools to prepare
+these archives for publication. Verification alone does not establish
+publication eligibility.
+
 ## Limitations
 
 - A trace is not a security boundary, a sandbox, or proof that a workflow is safe; runtime policy enforcement and host isolation remain separate concerns.
